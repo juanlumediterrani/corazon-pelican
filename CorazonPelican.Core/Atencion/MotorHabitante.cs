@@ -44,6 +44,9 @@ namespace CorazonPelican.Core.Atencion
     /// </summary>
     public sealed class MotorHabitante
     {
+        /// <summary>Minutos de juego durante los que no se vuelve a anunciar la llegada de un granjero que acaba de irse.</summary>
+        public const int EnfriamientoLlegadaMin = 30;
+
         private readonly TelemetriaJsonl? telemetria;
         private readonly MedidorCosteBucle? medidor;
         private readonly Func<Pulso, Pulso>? publicarPulso;
@@ -52,6 +55,9 @@ namespace CorazonPelican.Core.Atencion
         private readonly string modoValidacionMenciones;
         private readonly Bufer pendientesDiario;
         private readonly Dictionary<string, Banda> bandasRegistradasBufer = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, GranjeroEnMapa> granjerosEnMapa = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> ultimaMarchaGranjero = new(StringComparer.Ordinal);
+        private string? ubicacionGranjeros;
         private readonly HashSet<string> compromisosAvisados = new(StringComparer.Ordinal);
         private readonly Dictionary<long, HashSet<string>> iniciativasOfrecidasPorPulso = new();
         private readonly RastreadorTasaMenciones rastreadorMenciones = new();
@@ -385,6 +391,7 @@ namespace CorazonPelican.Core.Atencion
             this.ultimoDiaAgenda = null;
             this.ultimoDiaBufer = null;
             this.bandasRegistradasBufer.Clear();
+            this.ReiniciarGranjerosEnMapa();
             this.compromisosAvisados.Clear();
             this.hitosSustituidosLanzados.Clear();
             this.iniciativasOfrecidasPorPulso.Clear();
@@ -629,6 +636,7 @@ namespace CorazonPelican.Core.Atencion
             if (this.ultimoDiaBufer is int diaPrevio && diaPrevio != obs.Dia)
             {
                 this.bandasRegistradasBufer.Clear();
+                this.ReiniciarGranjerosEnMapa();
             }
 
             this.ultimoDiaBufer = obs.Dia;
@@ -655,7 +663,8 @@ namespace CorazonPelican.Core.Atencion
             using (this.medidor?.Medir("bufer_huella"))
             {
                 this.Huella.Observar(obs, bandas, minutosJuego);
-                this.AlimentarBufer(obs, bandas);
+                var llegadas = this.PercibirLlegadasYMarchasGranjeros(obs, bandas);
+                this.AlimentarBufer(obs, bandas, llegadas);
             }
 
             if (this.MenteHabilitada && this.EjecutorCuerpo is not null)
@@ -1661,16 +1670,117 @@ namespace CorazonPelican.Core.Atencion
             return (pulso, escena);
         }
 
-        private void AlimentarBufer(Observacion obs, IReadOnlyList<EntidadEnBanda> bandas)
+        /// <summary>
+        /// Presencia natural de granjeros: se percibe cuando uno entra o sale del mismo mapa que el
+        /// personaje (no al conectarse al servidor). Solo se narra lo que se ve (ADR-0002): la llegada
+        /// exige línea de visión en ese paso y la marcha, que estuviera a la vista en el anterior. Si el
+        /// personaje cambia de mapa no hay «llegadas»: quien ya estaba allí entra por la vía ordinaria de
+        /// bandas. Un mismo granjero que vuelve antes de <see cref="EnfriamientoLlegadaMin"/> minutos de
+        /// juego no se anuncia otra vez. Devuelve las referencias cuya llegada se ha registrado.
+        /// </summary>
+        private HashSet<string> PercibirLlegadasYMarchasGranjeros(Observacion obs, IReadOnlyList<EntidadEnBanda> bandas)
+        {
+            var llegadas = new HashSet<string>(StringComparer.Ordinal);
+            var actuales = new Dictionary<string, GranjeroEnMapa>(StringComparer.Ordinal);
+            foreach (var entidad in obs.Entidades)
+            {
+                if (entidad.Categoria == CategoriaEntidad.Granjero)
+                {
+                    actuales[entidad.Ref] = new GranjeroEnMapa(entidad.Nombre, entidad.Visible);
+                }
+            }
+
+            var mismoMapa = !string.IsNullOrWhiteSpace(obs.Ubicacion)
+                && string.Equals(this.ubicacionGranjeros, obs.Ubicacion, StringComparison.Ordinal);
+            var ahora = (Math.Max(0, obs.Dia) * 1440) + HoraJuego.MinutosDesdeInicio(obs.Hora);
+
+            if (mismoMapa)
+            {
+                foreach (var previo in this.granjerosEnMapa)
+                {
+                    if (actuales.ContainsKey(previo.Key))
+                    {
+                        continue;
+                    }
+
+                    this.ultimaMarchaGranjero[previo.Key] = ahora;
+                    if (!previo.Value.Visible)
+                    {
+                        continue;
+                    }
+
+                    var prosa = GeneradorAccion.GenerarMovimientoGranjero(previo.Key, previo.Value.Nombre, llega: false, obs.Dia, this.Plantillas);
+                    this.RegistrarMovimientoGranjero(obs, Banda.Mencion, this.Perfil.Umbrales.Mencion, prosa, previo.Key);
+                }
+
+                foreach (var actual in actuales)
+                {
+                    if (this.granjerosEnMapa.ContainsKey(actual.Key) || !actual.Value.Visible)
+                    {
+                        continue;
+                    }
+
+                    if (this.ultimaMarchaGranjero.TryGetValue(actual.Key, out var marcha)
+                        && ahora - marcha < EnfriamientoLlegadaMin)
+                    {
+                        continue;
+                    }
+
+                    var enBanda = bandas.FirstOrDefault(b => string.Equals(b.Ref, actual.Key, StringComparison.Ordinal));
+                    var banda = enBanda is null || enBanda.Banda < Banda.Mencion ? Banda.Mencion : enBanda.Banda;
+                    var saliencia = Math.Max(enBanda?.Saliencia ?? 0.0, this.Perfil.Umbrales.Mencion);
+                    var prosa = GeneradorAccion.GenerarMovimientoGranjero(actual.Key, actual.Value.Nombre, llega: true, obs.Dia, this.Plantillas);
+                    if (this.RegistrarMovimientoGranjero(obs, banda, saliencia, prosa, actual.Key))
+                    {
+                        this.bandasRegistradasBufer[actual.Key] = banda;
+                        llegadas.Add(actual.Key);
+                    }
+                }
+            }
+
+            this.granjerosEnMapa.Clear();
+            foreach (var actual in actuales)
+            {
+                this.granjerosEnMapa[actual.Key] = actual.Value;
+            }
+
+            this.ubicacionGranjeros = string.IsNullOrWhiteSpace(obs.Ubicacion) ? null : obs.Ubicacion;
+            return llegadas;
+        }
+
+        private bool RegistrarMovimientoGranjero(Observacion obs, Banda banda, double saliencia, string? prosa, string referencia)
+        {
+            if (string.IsNullOrWhiteSpace(prosa)
+                || !this.Bufer.RegistrarPercepcion(obs.Dia, obs.Hora, banda, saliencia, prosa, referencia))
+            {
+                return false;
+            }
+
+            this.pendientesDiario.RegistrarPercepcion(obs.Dia, obs.Hora, banda, saliencia, prosa, referencia);
+            return true;
+        }
+
+        private void ReiniciarGranjerosEnMapa()
+        {
+            this.granjerosEnMapa.Clear();
+            this.ultimaMarchaGranjero.Clear();
+            this.ubicacionGranjeros = null;
+        }
+
+        private void AlimentarBufer(Observacion obs, IReadOnlyList<EntidadEnBanda> bandas, IReadOnlyCollection<string> llegadas)
         {
             if (bandas.Count == 0 || obs.Entidades.Count == 0)
             {
-                this.bandasRegistradasBufer.Clear();
+                foreach (var clave in this.bandasRegistradasBufer.Keys.Where(k => !llegadas.Contains(k)).ToList())
+                {
+                    this.bandasRegistradasBufer.Remove(clave);
+                }
+
                 return;
             }
 
             var observadas = obs.Entidades.ToDictionary(e => e.Ref, StringComparer.Ordinal);
-            var activas = new HashSet<string>(StringComparer.Ordinal);
+            var activas = new HashSet<string>(llegadas, StringComparer.Ordinal);
 
             foreach (var enBanda in bandas)
             {
@@ -2010,5 +2120,7 @@ namespace CorazonPelican.Core.Atencion
                 ? observacion
                 : observacion with { Dia = dia, Hora = hora };
         }
+
+        private readonly record struct GranjeroEnMapa(string Nombre, bool Visible);
     }
 }

@@ -614,8 +614,12 @@ respuesta de la interfaz del juego.
 ### 11.1. Pelican 4Ever
 
 * **Sucesos:** si se configura, el motor lee `GET /api/v1/host/events?since=N` de Pelican desde un
-  hilo de fondo y convierte sucesos relevantes (`player.connected`, festivales) en entidades del
-  sensorio. Preferible a futuro: una API de mod (`Helper.ModRegistry.GetApi`) expuesta por
+  hilo de fondo y convierte sucesos diegéticos (festivales, `host.announcement`) en entidades del
+  sensorio. `player.connected`/`player.disconnected` **no** entran: un habitante no sabe quién
+  se conecta al servidor. La presencia de un granjero se percibe solo cuando entra o sale del
+  mismo mapa que el personaje, con línea de visión (`MotorHabitante`, plantillas
+  `percepcion_bufer.granjero_llega`/`granjero_se_va`, enfriamiento de 30 min de juego ante idas
+  y vueltas). Preferible a futuro: una API de mod (`Helper.ModRegistry.GetApi`) expuesta por
   Pelican, sin HTTP dentro del mismo proceso.
 * **Reclamación del NPC:** mientras un personaje tiene intención activa, el motor marca
   `npc.modData["CorazonPelican.Control"]`. El *micro-wandering* de Pelican (`WorldLifeModule`)

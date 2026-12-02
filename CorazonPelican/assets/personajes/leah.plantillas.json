@@ -308,6 +308,15 @@
       "Reparas en que {nombre} anda cerca.",
       "Notas la presencia de {nombre}."
     ],
+    "granjero_llega": [
+      "Ves llegar a {nombre}.",
+      "Levantas la vista: acaba de llegar {nombre}.",
+      "{nombre} aparece por aquí."
+    ],
+    "granjero_se_va": [
+      "Ves marcharse a {nombre}.",
+      "{nombre} se va y el sitio recupera su calma."
+    ],
     "npc": [
       "Distingues a {nombre} por allí.",
       "Notas que {nombre} está a la vista."

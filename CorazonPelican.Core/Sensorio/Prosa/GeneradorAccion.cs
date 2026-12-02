@@ -74,6 +74,36 @@ namespace CorazonPelican.Core.Sensorio.Prosa
         }
 
         /// <summary>
+        /// Prosa breve de un granjero que entra (<paramref name="llega"/>) o sale del mapa del personaje.
+        /// Usa <c>percepcion_bufer.granjero_llega</c> / <c>granjero_se_va</c>; si el perfil no las trae,
+        /// la llegada cae a <c>percepcion_bufer.granjero</c> y la marcha no se narra.
+        /// </summary>
+        public static string? GenerarMovimientoGranjero(
+            string referencia,
+            string nombre,
+            bool llega,
+            int dia,
+            PlantillasProsa plantillas)
+        {
+            if (string.IsNullOrWhiteSpace(nombre))
+            {
+                return null;
+            }
+
+            var clave = llega ? "granjero_llega" : "granjero_se_va";
+            if (!plantillas.PercepcionBufer.TryGetValue(clave, out var variantes) || variantes.Count == 0)
+            {
+                if (!llega || !plantillas.PercepcionBufer.TryGetValue("granjero", out variantes) || variantes.Count == 0)
+                {
+                    return null;
+                }
+            }
+
+            var plantilla = PlantillasProsa.ElegirVariante(variantes, dia, $"{clave}:{referencia}");
+            return plantilla.Replace("{nombre}", nombre, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Construye la huella de atención (GSS §4.4): solo nombra entidades que estuvieron en la
         /// observación y utiliza las plantillas deterministas del perfil.
         /// </summary>

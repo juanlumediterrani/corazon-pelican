@@ -34,8 +34,11 @@ namespace CorazonPelican.Core.Sensorio
         SucesoObservado Suceso);
 
     /// <summary>
-    /// Convierte eventos de Pelican 4Ever (<c>player.connected</c>, festivales, etc.) al modelo puro de
+    /// Convierte eventos de Pelican 4Ever (festivales, anuncios del anfitrión) al modelo puro de
     /// <see cref="Observacion"/> sin dependencias de HTTP ni SMAPI (ADS §11.1, CP-602).
+    /// <c>player.connected</c>/<c>player.disconnected</c> no son diegéticos: un habitante no sabe quién
+    /// entra al servidor. La presencia de un granjero se percibe solo cuando entra o sale del mismo mapa
+    /// (<see cref="Atencion.MotorHabitante"/>, plantillas <c>percepcion_bufer.granjero_llega</c>/<c>granjero_se_va</c>).
     /// </summary>
     public static class ConversorSucesosPelican
     {
@@ -76,29 +79,9 @@ namespace CorazonPelican.Core.Sensorio
             }
 
             string descripcion;
-            string? actorRef = ExtraerCadena(evento.Data, "playerId")
-                ?? ExtraerCadena(evento.Data, "farmerId");
-            var nombreJugador = ExtraerCadena(evento.Data, "playerName")
-                ?? ExtraerCadena(evento.Data, "name")
-                ?? ExtraerCadena(evento.Data, "farmerName");
             var etiquetas = new List<string> { "suceso" };
 
-            if (string.Equals(tipo, "player.connected", StringComparison.OrdinalIgnoreCase))
-            {
-                var quien = string.IsNullOrWhiteSpace(nombreJugador) ? "alguien nuevo" : nombreJugador.Trim();
-                descripcion = $"ha llegado {quien} al valle";
-                etiquetas.Add("persona");
-                if (!string.IsNullOrWhiteSpace(actorRef) && !actorRef.StartsWith("farmer:", StringComparison.Ordinal))
-                {
-                    actorRef = $"farmer:{actorRef}";
-                }
-            }
-            else if (string.Equals(tipo, "player.disconnected", StringComparison.OrdinalIgnoreCase))
-            {
-                var quien = string.IsNullOrWhiteSpace(nombreJugador) ? "un vecino" : nombreJugador.Trim();
-                descripcion = $"se ha marchado {quien} del valle";
-            }
-            else if (tipo.StartsWith("festival.", StringComparison.OrdinalIgnoreCase))
+            if (tipo.StartsWith("festival.", StringComparison.OrdinalIgnoreCase))
             {
                 var detalle = string.IsNullOrWhiteSpace(evento.Summary) ? tipo : evento.Summary.Trim();
                 descripcion = $"celebración en el valle: {detalle}";
@@ -128,8 +111,7 @@ namespace CorazonPelican.Core.Sensorio
             var suceso = new SucesoObservado(
                 Ref: refSuceso,
                 Tipo: tipo,
-                Descripcion: descripcion,
-                ActorRef: actorRef);
+                Descripcion: descripcion);
 
             return new SucesoPelicanProyectado(evento.Id, entidad, suceso);
         }
@@ -142,33 +124,8 @@ namespace CorazonPelican.Core.Sensorio
             }
 
             var t = tipo.Trim();
-            return string.Equals(t, "player.connected", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(t, "player.disconnected", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(t, "host.announcement", StringComparison.OrdinalIgnoreCase)
+            return string.Equals(t, "host.announcement", StringComparison.OrdinalIgnoreCase)
                 || t.StartsWith("festival.", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string? ExtraerCadena(Dictionary<string, JsonElement>? data, string clave)
-        {
-            if (data is null)
-            {
-                return null;
-            }
-
-            foreach (var par in data)
-            {
-                if (string.Equals(par.Key, clave, StringComparison.OrdinalIgnoreCase))
-                {
-                    return par.Value.ValueKind switch
-                    {
-                        JsonValueKind.String => par.Value.GetString(),
-                        JsonValueKind.Number => par.Value.GetRawText(),
-                        _ => null,
-                    };
-                }
-            }
-
-            return null;
         }
     }
 
