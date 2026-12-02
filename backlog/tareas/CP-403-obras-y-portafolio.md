@@ -1,7 +1,7 @@
 ---
 id: CP-403
 titulo: ObrasModule · portafolio persistido y obras colocables como muebles
-estado: dormida
+estado: en-curso
 prioridad: P2
 hito: F4
 depende_de: [CP-015, CP-107, CP-401]
@@ -28,9 +28,9 @@ GSS §6.2–6.3, ADS §9. Formato de entrada `Data/Furniture` validado en CP-015
 
 ## Criterios de aceptación
 
-- [ ] `MemoriaConPartidaTests` ampliado: obra creada y no guardada desaparece al recargar; obra guardada reaparece con el mismo hash.
-- [ ] Superar `TamanoMaxMemoriaKB` rechaza la obra con motivo, sin corromper el estado.
-- [ ] En vivo: colgar una obra de Leah, guardar, cargar → sigue colgada con su textura.
+- [x] `ObrasVisualesTests` (complemento de `MemoriaConPartidaTests`): obra creada y no guardada desaparece al recargar; obra guardada reaparece con el mismo hash (`R-10`).
+- [x] Superar `TamanoMaxMemoriaKB` rechaza la obra con motivo (`memoria_llena`), sin corromper el estado.
+- [ ] En vivo: colgar una obra de Leah, guardar, cargar → sigue colgada con su textura. 🎮
 
 ## Fuera de alcance
 

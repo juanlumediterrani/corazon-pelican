@@ -7,7 +7,7 @@ Mapa de documentos normativos activos de **Corazón Pelican** (`EST-001` v1.2 de
 | Documento | Propósito |
 | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Índice operativo del Brain, exclusiones, precedencia y write-back |
-| [`adr/README.md`](adr/README.md) | Índice de Decisiones de Arquitectura (`ADR-0001`..`ADR-0006`) |
+| [`adr/README.md`](adr/README.md) | Índice de Decisiones de Arquitectura (`ADR-0001`..`ADR-0008`) |
 | [`contrato-pelican4ever.md`](contrato-pelican4ever.md) | Contrato de interoperabilidad `Corazón Pelican ↔ Pelican 4Ever` |
 | [`decisiones.md`](decisiones.md) | Decisiones `P-x` vigentes, acuerdos de diseño y riesgos |
 | [`notas-juego.md`](notas-juego.md) | Hechos comprobados de Stardew Valley 1.6 y puntos de enganche |

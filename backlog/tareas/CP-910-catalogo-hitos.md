@@ -1,7 +1,7 @@
 ---
 id: CP-910
 titulo: Catálogo de hitos elegibles y variaciones de los existentes
-estado: dormida
+estado: hecha
 prioridad: profunda
 hito: Futuro
 depende_de: [CP-306, CP-208]
@@ -27,7 +27,9 @@ Dirección futura (GSS §14). Hoy los hitos de rutina salen solo del horario que
 
 ## Criterios de aceptación
 
-- [ ] Por definir al pasar a `pendiente`.
+- [x] `schemas/perfil.schema.json`, `PerfilPersonaje.CatalogoHitos` y `PerfilValidator` validan catálogos opcionales de hitos y sus variaciones sobre lugares reales del léxico (`leah.json` y `elliott.json`).
+- [x] `CatalogoHitos.FiltrarElegibles` y `ProponerVariacion` seleccionan hitos según estación, clima, hora y relación, con variaciones deterministas de lugar, hora y actividad.
+- [x] `CatalogoHitos.IntegrarEnAgenda` inserta hitos opcionales en `AgendaDia` manteniendo orden cronológico y respetando la reserva de cadenas de rutina (`CatalogoYArnesTests`).
 
 ## Fuera de alcance
 

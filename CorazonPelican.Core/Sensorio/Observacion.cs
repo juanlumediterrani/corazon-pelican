@@ -14,13 +14,53 @@ namespace CorazonPelican.Core.Sensorio
         Suceso,
     }
 
-    /// <summary>Suceso local percibido durante una observación (p. ej. regalo recibido, GSS §3.1).</summary>
+    /// <summary>Afinidad determinista del personaje ante un regalo del juego (<c>schemas/comun.schema.json</c>).</summary>
+    public static class GustosRegalo
+    {
+        public const string Encanta = "encanta";
+        public const string Gusta = "gusta";
+        public const string Neutral = "neutral";
+        public const string NoGusta = "no_gusta";
+        public const string Detesta = "detesta";
+
+        public static string? Normalizar(string? gusto)
+        {
+            if (string.IsNullOrWhiteSpace(gusto))
+            {
+                return null;
+            }
+
+            return gusto.Trim().ToLowerInvariant() switch
+            {
+                Encanta or "love" => Encanta,
+                Gusta or "like" => Gusta,
+                Neutral => Neutral,
+                NoGusta or "dislike" => NoGusta,
+                Detesta or "hate" => Detesta,
+                _ => null,
+            };
+        }
+
+        public static string AProsa(string? gusto) => Normalizar(gusto) switch
+        {
+            Encanta => "te encanta",
+            Gusta => "te gusta",
+            Neutral => "te resulta indiferente",
+            NoGusta => "no te gusta",
+            Detesta => "lo detestas",
+            _ => "acaba de llegar",
+        };
+    }
+
+    /// <summary>Suceso local percibido durante una observación (p. ej. regalo recibido, GSS §3.1, ADR-0008).</summary>
     public sealed record SucesoObservado(
         string Ref,
         string Tipo,
         string Descripcion,
         string? ActorRef = null,
-        string? ObjetoId = null);
+        string? ObjetoId = null,
+        string? ObjetoNombre = null,
+        string? Gusto = null);
 
     /// <summary>
     /// Una entidad tal como la ve el sensorio: identidad estable (<c>Ref</c>), dónde está y qué la
@@ -30,6 +70,7 @@ namespace CorazonPelican.Core.Sensorio
     /// <param name="Corazones">Solo para personas con relación: corazones con el personaje observador.</param>
     /// <param name="Visible">Si hay línea de visión desde el personaje (sin ella, la entidad no pasa de la periferia).</param>
     /// <param name="Distancia">Distancia euclídea en casillas desde el observador (opcional; si falta se calcula con las coordenadas).</param>
+    /// <param name="Oro">Solo para granjeros: oro disponible actual para validar encargos o ventas en diálogo.</param>
     public sealed record EntidadObservada(
         string Ref,
         CategoriaEntidad Categoria,
@@ -40,7 +81,8 @@ namespace CorazonPelican.Core.Sensorio
         IReadOnlyList<string> Etiquetas,
         int? Corazones = null,
         bool Visible = true,
-        double? Distancia = null)
+        double? Distancia = null,
+        int? Oro = null)
     {
         public double DistanciaDesde(int desdeX, int desdeY)
             => this.Distancia ?? CalcularDistancia(desdeX, desdeY, this.X, this.Y);

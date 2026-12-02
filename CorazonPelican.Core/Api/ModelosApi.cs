@@ -89,4 +89,23 @@ namespace CorazonPelican.Core.Api
         [JsonPropertyName("epoca")] public string? Epoca { get; set; }
         [JsonPropertyName("mundo_cargado")] public bool? MundoCargado { get; set; }
     }
+
+    /// <summary>Solicitud <c>POST /api/v1/obras/{obra_id}/sprite</c> para adjuntar un PNG en base64 a una obra visual.</summary>
+    public sealed class SolicitudSpriteObra
+    {
+        [JsonPropertyName("epoca")] public string? Epoca { get; set; }
+        [JsonPropertyName("personaje")] public string? Personaje { get; set; }
+        [JsonPropertyName("png_base64")] public string PngBase64 { get; set; } = string.Empty;
+        [JsonPropertyName("hash")] public string? Hash { get; set; }
+    }
+
+    /// <summary>Respuesta de <c>POST /api/v1/obras/{obra_id}/sprite</c>.</summary>
+    public sealed class ResultadoSpriteApi
+    {
+        [JsonPropertyName("estado")] public string Estado { get; set; } = string.Empty;
+        [JsonPropertyName("obra_id")] public string ObraId { get; set; } = string.Empty;
+        [JsonPropertyName("hash")] public string? Hash { get; set; }
+        [JsonPropertyName("idempotente")] public bool? Idempotente { get; set; }
+        [JsonPropertyName("motivo")] public string? Motivo { get; set; }
+    }
 }

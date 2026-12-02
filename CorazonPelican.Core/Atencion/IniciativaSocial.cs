@@ -6,6 +6,7 @@ using CorazonPelican.Core.Dialogo;
 using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Atencion
 {
@@ -118,7 +119,7 @@ namespace CorazonPelican.Core.Atencion
                     puntuacion += 0.22 + Math.Min(0.14, (corazones - cfg.CorazonesMinimos) * 0.025);
                     if (corazones >= 6)
                     {
-                        razones.Add($"hay confianza cercana con {ent.Nombre}");
+                        razones.Add(TextosMotor.F("hay confianza cercana con {0}", ent.Nombre));
                     }
                 }
 
@@ -128,38 +129,47 @@ namespace CorazonPelican.Core.Atencion
                     if (diasSinHablar >= Math.Max(1, cfg.DiasSinHablarParaImpulso))
                     {
                         puntuacion += Math.Min(0.22, 0.10 + (diasSinHablar - cfg.DiasSinHablarParaImpulso) * 0.04);
-                        razones.Add($"llevas {diasSinHablar} días sin hablar con {ent.Nombre}");
+                        razones.Add(TextosMotor.F("llevas {0} días sin hablar con {1}", diasSinHablar, ent.Nombre));
                     }
                 }
                 else if (corazones >= cfg.CorazonesMinimos)
                 {
                     puntuacion += 0.14;
-                    razones.Add($"hace tiempo que no charlas con {ent.Nombre}");
+                    razones.Add(TextosMotor.F("hace tiempo que no charlas con {0}", ent.Nombre));
                 }
 
                 // 2. Estado de ánimo vigente y necesidad de compañía.
                 if (humor is not null && humor.Intensidad >= 0.25)
                 {
-                    puntuacion += Math.Min(0.30, humor.Intensidad * 0.35);
-                    razones.Add($"tu ánimo actual («{humor.Resumen}») te empuja a compartirlo");
+                    var valencia = ValenciasHumor.Normalizar(humor.Valencia);
+                    if (valencia == ValenciasHumor.Negativo && humor.Intensidad >= 0.50)
+                    {
+                        puntuacion -= Math.Min(0.25, humor.Intensidad * 0.30);
+                        razones.Add(TextosMotor.F("tu ánimo actual («{0}») te pide distancia antes de acercarte", humor.Resumen));
+                    }
+                    else
+                    {
+                        puntuacion += Math.Min(0.30, humor.Intensidad * 0.35);
+                        razones.Add(TextosMotor.F("tu ánimo actual («{0}») te empuja a compartirlo", humor.Resumen));
+                    }
                 }
                 else if (episodiosEnSoledad)
                 {
                     puntuacion += 0.15;
-                    razones.Add("llevas varios momentos a solas y te apetece compañía");
+                    razones.Add(TextosMotor.T("llevas varios momentos a solas y te apetece compañía"));
                 }
 
                 // 3. Circunstancia concreta (compromiso, suceso reciente, ocupación, energía).
                 if (tieneCompromiso)
                 {
                     puntuacion += 0.28;
-                    razones.Add($"tienes un asunto pendiente con {ent.Nombre}");
+                    razones.Add(TextosMotor.F("tienes un asunto pendiente con {0}", ent.Nombre));
                 }
 
                 if (tieneSucesoReciente)
                 {
                     puntuacion += 0.16;
-                    razones.Add($"lo ocurrido hace poco con {ent.Nombre} sigue muy presente");
+                    razones.Add(TextosMotor.F("lo ocurrido hace poco con {0} sigue muy presente", ent.Nombre));
                 }
 
                 if (estadoAtencion == EstadoAtencion.Estrecha)
@@ -176,8 +186,8 @@ namespace CorazonPelican.Core.Atencion
                 if (total >= cfg.UmbralDisposicion)
                 {
                     var motivo = razones.Count > 0
-                        ? $"Sientes un impulso natural de acercarte a {ent.Nombre} porque {string.Join(" y ", razones)}."
-                        : $"Te apetece cruzar a saludar a {ent.Nombre}.";
+                        ? TextosMotor.F("Sientes un impulso natural de acercarte a {0} porque {1}.", ent.Nombre, string.Join(TextosMotor.T(" y "), razones))
+                        : TextosMotor.F("Te apetece cruzar a saludar a {0}.", ent.Nombre);
                     resultado.Add(new CandidatoIniciativaSocial(ent.Ref, ent.Nombre, total, motivo));
                 }
             }

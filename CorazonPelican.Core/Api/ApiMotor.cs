@@ -50,6 +50,36 @@ namespace CorazonPelican.Core.Api
         public static ResultadoConsultaRecurso<T> Ausente() => new(EstadoRecursoApi.NoEncontrado, default);
     }
 
+    public enum EstadoSpriteEndpoint
+    {
+        Ok = 0,
+        MundoNoCargado = 1,
+        ConflictoEpoca = 2,
+        NoEncontrado = 3,
+        Rechazado = 4,
+    }
+
+    public sealed record ResultadoSpriteEndpoint(
+        EstadoSpriteEndpoint Estado,
+        string? EpocaActual,
+        ResultadoSpriteApi? Resultado)
+    {
+        public static ResultadoSpriteEndpoint Ok(ResultadoSpriteApi resultado)
+            => new(EstadoSpriteEndpoint.Ok, null, resultado);
+
+        public static ResultadoSpriteEndpoint SinMundo()
+            => new(EstadoSpriteEndpoint.MundoNoCargado, null, null);
+
+        public static ResultadoSpriteEndpoint Conflicto(string? epocaActual)
+            => new(EstadoSpriteEndpoint.ConflictoEpoca, epocaActual, null);
+
+        public static ResultadoSpriteEndpoint Ausente(ResultadoSpriteApi resultado)
+            => new(EstadoSpriteEndpoint.NoEncontrado, null, resultado);
+
+        public static ResultadoSpriteEndpoint Rechazo(ResultadoSpriteApi resultado)
+            => new(EstadoSpriteEndpoint.Rechazado, null, resultado);
+    }
+
     /// <summary>
     /// Núcleo de estado y contrato de la API del motor (ADS §4.1, §5, P-1, R-05, CP-203).
     /// Mantiene la época vigente, los pulsos y eventos de la carga actual, los esperadores de long-poll,
@@ -97,6 +127,7 @@ namespace CorazonPelican.Core.Api
         private readonly Dictionary<string, Func<Pulso, Respuesta, Resultado>> aplicadoresPorPersonaje = new(StringComparer.Ordinal);
 
         private Func<Pulso, Respuesta, Resultado>? aplicadorPorDefecto;
+        private Func<string, SolicitudSpriteObra, ResultadoSpriteApi>? aplicadorSprite;
         private Func<string, InstantaneaMemoria?>? proveedorMemoria;
         private bool proveedorMemoriaEnHiloPrincipal;
         private Func<string, EscenaActual?>? proveedorEscena;
@@ -597,6 +628,79 @@ namespace CorazonPelican.Core.Api
             }
         }
 
+        /// <summary>Registra el aplicador en hilo principal para <c>POST /api/v1/obras/{obra_id}/sprite</c>.</summary>
+        public void RegistrarAplicadorSprite(Func<string, SolicitudSpriteObra, ResultadoSpriteApi>? aplicador)
+        {
+            lock (this.sync)
+            {
+                this.aplicadorSprite = aplicador;
+            }
+        }
+
+        /// <summary>
+        /// Valida la época y encola en el hilo principal la aplicación de un sprite PNG sobre una obra visual.
+        /// </summary>
+        public async Task<ResultadoSpriteEndpoint> ProcesarSpriteObraAsync(
+            string obraId,
+            SolicitudSpriteObra solicitud,
+            CancellationToken tokenCancelacion = default)
+        {
+            this.RegistrarActividadCliente();
+
+            if (solicitud is null)
+            {
+                return ResultadoSpriteEndpoint.Rechazo(new ResultadoSpriteApi
+                {
+                    Estado = "rechazada",
+                    ObraId = obraId ?? string.Empty,
+                    Motivo = "solicitud_nula",
+                });
+            }
+
+            Func<string, SolicitudSpriteObra, ResultadoSpriteApi>? aplicador;
+            lock (this.sync)
+            {
+                if (!this.mundoCargado || string.IsNullOrWhiteSpace(this.epocaVigente))
+                {
+                    return ResultadoSpriteEndpoint.SinMundo();
+                }
+
+                if (!string.IsNullOrWhiteSpace(solicitud.Epoca)
+                    && !string.Equals(solicitud.Epoca, this.epocaVigente, StringComparison.Ordinal))
+                {
+                    return ResultadoSpriteEndpoint.Conflicto(this.epocaVigente);
+                }
+
+                aplicador = this.aplicadorSprite;
+            }
+
+            if (aplicador is null)
+            {
+                return ResultadoSpriteEndpoint.Rechazo(new ResultadoSpriteApi
+                {
+                    Estado = "rechazada",
+                    ObraId = obraId ?? string.Empty,
+                    Motivo = "aplicador_sprite_no_registrado",
+                });
+            }
+
+            var resultado = await this.Cola
+                .EncolarAsync(() => aplicador(obraId, solicitud), null, tokenCancelacion)
+                .ConfigureAwait(false);
+
+            if (string.Equals(resultado.Estado, "aceptada", StringComparison.Ordinal))
+            {
+                return ResultadoSpriteEndpoint.Ok(resultado);
+            }
+
+            if (string.Equals(resultado.Motivo, "no_encontrada", StringComparison.Ordinal))
+            {
+                return ResultadoSpriteEndpoint.Ausente(resultado);
+            }
+
+            return ResultadoSpriteEndpoint.Rechazo(resultado);
+        }
+
         /// <summary>Consulta la instantánea de memoria de <paramref name="personaje"/>.</summary>
         public async Task<ResultadoConsultaRecurso<InstantaneaMemoria>> ObtenerMemoriaAsync(
             string personaje,
@@ -747,6 +851,7 @@ namespace CorazonPelican.Core.Api
                 || respuesta.Memoria is not null
                 || respuesta.Humor is not null
                 || respuesta.Obra is not null
+                || respuesta.Talla is not null
                 || (respuesta.Agenda is { Count: > 0 });
         }
 

@@ -1,0 +1,15 @@
+{
+  "obra_id": "elliott-0001",
+  "formato": "poema",
+  "decision": {
+    "titulo": "Marea en el muelle",
+    "tema": "el golpe lento de la marea sobre los pilotes del muelle",
+    "composicion": "dos estrofas breves con ritmo descendente hacia el silencio",
+    "paleta": "salitre, madera húmeda y azul nocturno",
+    "nota": "la segunda estrofa conserva la cadencia justa sin adornos de más"
+  },
+  "estado": "terminada",
+  "intentos": 1,
+  "texto": "Sobre los pilotes viejos\nrespira despacio el mar;\nguarda la sal en su pulso\nlo que el viento no dirá.",
+  "precio": 240
+}

@@ -241,6 +241,10 @@ namespace CorazonPelican.Core.Memoria
                         $"Personaje «{personajeId}»: version_esquema esperada={EstadoPersonaje.VersionActual}, actual={personaje.VersionEsquema}.");
                 }
 
+                if (personaje.Escultura is { } pieza && (pieza.Etapa is < 0 or > 2 || pieza.UltimoDia < 1
+                    || string.IsNullOrWhiteSpace(pieza.Id) || !SesionTalla.Motivos.Contains(pieza.Motivo)))
+                    errores.Add($"Personaje «{personajeId}»: escultura de mesa inválida.");
+
                 if (personaje.SiguienteIdEpisodio < 1)
                 {
                     errores.Add($"Personaje «{personajeId}»: siguiente_id_episodio debe ser >= 1.");
@@ -307,6 +311,30 @@ namespace CorazonPelican.Core.Memoria
                         errores.Add($"Personaje «{personajeId}»: el humor persistido requiere origen_diario.");
                     }
                 }
+
+                var idsObras = new HashSet<string>(StringComparer.Ordinal);
+                for (var i = 0; i < personaje.Portafolio.Count; i++)
+                {
+                    var obra = personaje.Portafolio[i];
+                    if (obra is null || string.IsNullOrWhiteSpace(obra.ObraId))
+                    {
+                        errores.Add($"Personaje «{personajeId}»: portafolio[{i}] tiene obra_id vacío.");
+                    }
+                    else if (!idsObras.Add(obra.ObraId))
+                    {
+                        errores.Add($"Personaje «{personajeId}»: id de obra duplicado «{obra.ObraId}».");
+                    }
+
+                    if (obra is not null && obra.Intentos < 0)
+                    {
+                        errores.Add($"Personaje «{personajeId}»: portafolio[{i}] tiene intentos negativos ({obra.Intentos}).");
+                    }
+
+                    if (obra is not null && obra.Precio is < 0)
+                    {
+                        errores.Add($"Personaje «{personajeId}»: portafolio[{i}] tiene precio negativo ({obra.Precio}).");
+                    }
+                }
             }
 
             return errores;
@@ -358,7 +386,10 @@ namespace CorazonPelican.Core.Memoria
                 Compromisos = origen.Compromisos ?? new List<CompromisoEstado>(),
                 Contadores = origen.Contadores,
                 IntencionActiva = origen.IntencionActiva,
+                Escultura = origen.Escultura,
                 Humor = origen.Humor,
+                IniciativaSocial = origen.IniciativaSocial,
+                SucesosHumorAplicados = origen.SucesosHumorAplicados,
             };
         }
 

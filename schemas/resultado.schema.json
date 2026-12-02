@@ -5,7 +5,8 @@
   "type": "object",
   "properties": {
     "estado": { "enum": ["aceptada", "rechazada"] },
-    "motivos": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/motivoRechazo" } }
+    "motivos": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/motivoRechazo" } },
+    "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" }
   },
   "required": ["estado"],
   "additionalProperties": false,

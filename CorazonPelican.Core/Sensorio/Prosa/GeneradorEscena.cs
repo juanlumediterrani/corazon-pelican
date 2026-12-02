@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Perfil;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Sensorio.Prosa
 {
@@ -403,38 +404,38 @@ namespace CorazonPelican.Core.Sensorio.Prosa
             var dy = entidad.Y - obs.Y;
             if (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1)
             {
-                return "junto a ti";
+                return TextosMotor.T("junto a ti");
             }
 
             var vertical = dy < -1 ? "norte" : dy > 1 ? "sur" : "";
             var horizontal = dx > 1 ? "este" : dx < -1 ? "oeste" : "";
             return (vertical, horizontal) switch
             {
-                ("norte", "") => "al norte",
-                ("sur", "") => "al sur",
-                ("", "este") => "al este",
-                ("", "oeste") => "al oeste",
-                ("norte", "este") => "al nordeste",
-                ("norte", "oeste") => "al noroeste",
-                ("sur", "este") => "al sureste",
-                ("sur", "oeste") => "al suroeste",
-                _ => "cerca",
+                ("norte", "") => TextosMotor.T("al norte"),
+                ("sur", "") => TextosMotor.T("al sur"),
+                ("", "este") => TextosMotor.T("al este"),
+                ("", "oeste") => TextosMotor.T("al oeste"),
+                ("norte", "este") => TextosMotor.T("al nordeste"),
+                ("norte", "oeste") => TextosMotor.T("al noroeste"),
+                ("sur", "este") => TextosMotor.T("al sureste"),
+                ("sur", "oeste") => TextosMotor.T("al suroeste"),
+                _ => TextosMotor.T("cerca"),
             };
         }
 
         private static string Cercania(int distancia) => distancia switch
         {
-            <= 1 => "al alcance de la mano",
-            <= 5 => "muy cerca",
-            <= 12 => "a pocos pasos",
-            _ => "más lejos",
+            <= 1 => TextosMotor.T("al alcance de la mano"),
+            <= 5 => TextosMotor.T("muy cerca"),
+            <= 12 => TextosMotor.T("a pocos pasos"),
+            _ => TextosMotor.T("más lejos"),
         };
 
         private static string NotaRelacion(int? corazones) => corazones switch
         {
-            >= 6 => "alguien de confianza",
-            >= 3 => "una cara conocida",
-            _ => "alguien con quien apenas has tratado",
+            >= 6 => TextosMotor.T("alguien de confianza"),
+            >= 3 => TextosMotor.T("una cara conocida"),
+            _ => TextosMotor.T("alguien con quien apenas has tratado"),
         };
 
         private static string Aplicar(string plantilla, params (string Clave, string Valor)[] reemplazos)

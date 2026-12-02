@@ -4,6 +4,7 @@ using System.IO;
 using CorazonPelican.Adaptador;
 using CorazonPelican.Core;
 using CorazonPelican.Core.Config;
+using CorazonPelican.Core.Idioma;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Framework;
 using CorazonPelican.Modules;
@@ -51,16 +52,34 @@ namespace CorazonPelican
                 return;
             }
 
-            this.perfiles = new CargadorPerfiles(helper, this.Monitor);
+            var idioma = config.Idioma.Trim().ToLowerInvariant();
+            if (idioma != "es")
+            {
+                var rutaTextos = Path.Combine(helper.DirectoryPath, "assets", "i18n", $"motor.{idioma}.json");
+                try
+                {
+                    TextosMotor.Configurar(TablaTextos.DesdeJson(idioma, File.ReadAllText(rutaTextos)));
+                    this.Monitor.Log($"Idioma del mundo interior: {idioma} ({TextosMotor.Actual.Traducciones.Count} textos del motor).", LogLevel.Info);
+                }
+                catch (Exception ex)
+                {
+                    this.Monitor.Log($"No se pudo cargar {rutaTextos} ({ex.Message}); los textos del motor quedan en español.", LogLevel.Warn);
+                }
+            }
+
+            this.perfiles = new CargadorPerfiles(helper, this.Monitor, idioma);
             this.context = new ModContext(helper, this.Monitor, this.ModManifest, config);
 
             this.RegistrarModulos(
                 new PersistenciaModule(),
                 new ApiModule(),
                 new HabitanteModule(),
+                new TallaModule(),
                 new IntegracionPelicanModule(),
                 new DialogoModule(),
                 new CorreoProrrogaModule(),
+                new ObrasTextoModule(),
+                new ObrasModule(),
                 new ConsolaModule(),
                 new SpikesModule());
 

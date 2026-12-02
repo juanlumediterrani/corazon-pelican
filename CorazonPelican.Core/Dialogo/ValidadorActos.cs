@@ -58,6 +58,7 @@ namespace CorazonPelican.Core.Dialogo
             var lugaresOfrecidos = contexto.LugaresEfectivos;
             var apertura = AperturaPerfil.TramoPara(contexto.Perfil, contexto.CorazonesEfectivos);
             var obrasRegaladasEnLote = new HashSet<string>(StringComparer.Ordinal);
+            var obrasVendidasEnLote = new HashSet<string>(StringComparer.Ordinal);
 
             for (var i = 0; i < actos.Count; i++)
             {
@@ -68,6 +69,7 @@ namespace CorazonPelican.Core.Dialogo
                     lugaresOfrecidos,
                     apertura,
                     obrasRegaladasEnLote,
+                    obrasVendidasEnLote,
                     motivos);
             }
 
@@ -81,6 +83,7 @@ namespace CorazonPelican.Core.Dialogo
             LugaresOfrecidos lugaresOfrecidos,
             TramoApertura apertura,
             HashSet<string> obrasRegaladasEnLote,
+            HashSet<string> obrasVendidasEnLote,
             List<MotivoRechazo> motivos)
         {
             if (acto is null)
@@ -104,11 +107,15 @@ namespace CorazonPelican.Core.Dialogo
             switch (acto.Tipo)
             {
                 case TiposActo.Regala:
-                    ValidarRegala(acto, campoActo, contexto, apertura, obrasRegaladasEnLote, motivos);
+                    ValidarRegala(acto, campoActo, contexto, apertura, obrasRegaladasEnLote, obrasVendidasEnLote, motivos);
+                    break;
+
+                case TiposActo.Vende:
+                    ValidarVende(acto, campoActo, contexto, apertura, obrasRegaladasEnLote, obrasVendidasEnLote, motivos);
                     break;
 
                 case TiposActo.Ensena:
-                    ValidarEnsena(acto, campoActo, contexto, apertura, obrasRegaladasEnLote, motivos);
+                    ValidarEnsena(acto, campoActo, contexto, apertura, obrasRegaladasEnLote, obrasVendidasEnLote, motivos);
                     break;
 
                 case TiposActo.Promete:
@@ -142,6 +149,7 @@ namespace CorazonPelican.Core.Dialogo
             ContextoValidacionActos contexto,
             TramoApertura apertura,
             HashSet<string> obrasRegaladasEnLote,
+            HashSet<string> obrasVendidasEnLote,
             List<MotivoRechazo> motivos)
         {
             if (!apertura.Regalar)
@@ -190,6 +198,14 @@ namespace CorazonPelican.Core.Dialogo
                         $"la obra «{acto.ObraId}» ya fue regalada y no está disponible"));
                     obraValida = false;
                 }
+                else if (obra.Estado == EstadosObra.Vendida || obrasVendidasEnLote.Contains(obra.ObraId))
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "obra_ya_vendida",
+                        $"{campoActo}.obra_id",
+                        $"la obra «{acto.ObraId}» ya fue vendida y no está disponible"));
+                    obraValida = false;
+                }
                 else if (!EstadosObra.EsRegalable(obra.Estado))
                 {
                     motivos.Add(new MotivoRechazo(
@@ -206,12 +222,104 @@ namespace CorazonPelican.Core.Dialogo
             }
         }
 
+        private static void ValidarVende(
+            Acto acto,
+            string campoActo,
+            ContextoValidacionActos contexto,
+            TramoApertura apertura,
+            HashSet<string> obrasRegaladasEnLote,
+            HashSet<string> obrasVendidasEnLote,
+            List<MotivoRechazo> motivos)
+        {
+            if (!apertura.Encargos)
+            {
+                motivos.Add(new MotivoRechazo(
+                    "apertura_insuficiente",
+                    campoActo,
+                    "todavía no tienes suficiente confianza con esa persona para venderle una obra"));
+            }
+
+            ValidarDestinatario(acto.Para, $"{campoActo}.para", obligatorio: true, contexto, exigirIgualAlInterlocutor: true, motivos);
+
+            var obraValida = true;
+            if (string.IsNullOrWhiteSpace(acto.ObraId))
+            {
+                motivos.Add(new MotivoRechazo(
+                    "argumento_invalido",
+                    $"{campoActo}.obra_id",
+                    "el acto «vende» requiere indicar el identificador de la obra"));
+                obraValida = false;
+            }
+            else if (!Acciones.EsIdObraValido(acto.ObraId))
+            {
+                motivos.Add(new MotivoRechazo(
+                    "argumento_invalido",
+                    $"{campoActo}.obra_id",
+                    $"«{acto.ObraId}» no es un identificador de obra válido"));
+                obraValida = false;
+            }
+            else
+            {
+                var obra = BuscarObra(contexto.Estado, acto.ObraId);
+                if (obra is null)
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "obra_inexistente",
+                        $"{campoActo}.obra_id",
+                        $"no tienes ninguna obra con el identificador «{acto.ObraId}» en tu portafolio"));
+                    obraValida = false;
+                }
+                else if (obra.Estado == EstadosObra.Regalada || obrasRegaladasEnLote.Contains(obra.ObraId))
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "obra_ya_regalada",
+                        $"{campoActo}.obra_id",
+                        $"la obra «{acto.ObraId}» ya fue regalada y no puede venderse"));
+                    obraValida = false;
+                }
+                else if (obra.Estado == EstadosObra.Vendida || obrasVendidasEnLote.Contains(obra.ObraId))
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "obra_ya_vendida",
+                        $"{campoActo}.obra_id",
+                        $"la obra «{acto.ObraId}» ya fue vendida"));
+                    obraValida = false;
+                }
+                else if (!EstadosObra.EsVendible(obra.Estado))
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "obra_no_vendible",
+                        $"{campoActo}.obra_id",
+                        $"la obra «{acto.ObraId}» está en estado «{obra.Estado}» y solo puedes vender obras terminadas o colgadas"));
+                    obraValida = false;
+                }
+                else
+                {
+                    var precio = obra.Precio ?? GestorPortafolio.PrecioFijoPorFormato(obra.Formato);
+                    if (contexto.OroEfectivo is int oroDisponible && oroDisponible < precio)
+                    {
+                        motivos.Add(new MotivoRechazo(
+                            "oro_insuficiente",
+                            campoActo,
+                            $"el precio fijo de «{obra.ObraId}» es {precio}g y solo lleva {oroDisponible}g"));
+                        obraValida = false;
+                    }
+                }
+            }
+
+            if (obraValida && acto.ObraId is not null)
+            {
+                obrasVendidasEnLote.Add(acto.ObraId);
+            }
+        }
+
         private static void ValidarEnsena(
             Acto acto,
             string campoActo,
             ContextoValidacionActos contexto,
             TramoApertura apertura,
             HashSet<string> obrasRegaladasEnLote,
+            HashSet<string> obrasVendidasEnLote,
             List<MotivoRechazo> motivos)
         {
             if (!apertura.Ensenar)
@@ -261,6 +369,15 @@ namespace CorazonPelican.Core.Dialogo
                     "obra_ya_regalada",
                     $"{campoActo}.obra_id",
                     $"la obra «{acto.ObraId}» ya la regalaste y no la tienes para enseñarla"));
+                return;
+            }
+
+            if (obra.Estado == EstadosObra.Vendida || obrasVendidasEnLote.Contains(obra.ObraId))
+            {
+                motivos.Add(new MotivoRechazo(
+                    "obra_ya_vendida",
+                    $"{campoActo}.obra_id",
+                    $"la obra «{acto.ObraId}» ya la vendiste y no la tienes para enseñarla"));
                 return;
             }
 
@@ -389,12 +506,13 @@ namespace CorazonPelican.Core.Dialogo
             ContextoValidacionActos contexto,
             List<MotivoRechazo> motivos)
         {
-            var haySucesoRegalo = contexto.Observacion.Sucesos is not null
+            var haySucesoRegalo = (contexto.Observacion.Sucesos is not null
                 && contexto.Observacion.Sucesos.Any(s =>
                     EsSucesoRegalo(s.Tipo)
                     && (string.IsNullOrWhiteSpace(contexto.InterlocutorRef)
                         || string.IsNullOrWhiteSpace(s.ActorRef)
-                        || string.Equals(s.ActorRef, contexto.InterlocutorRef, StringComparison.Ordinal)));
+                        || string.Equals(s.ActorRef, contexto.InterlocutorRef, StringComparison.Ordinal))))
+                || (contexto.Pulso?.Hechos is not null && contexto.Pulso.Hechos.ContainsKey("regalo_recibido"));
 
             var hayObjetoRegalo = contexto.ObjetosRegaloDisponibles is not null
                 && contexto.ObjetosRegaloDisponibles.Any(o => !string.IsNullOrWhiteSpace(o));
@@ -598,6 +716,29 @@ namespace CorazonPelican.Core.Dialogo
                 return ResultadoTurnoDialogo.Rechazar(new[] { errorMemoria });
             }
 
+            var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, contexto.Perfil);
+            if (errorObra is not null)
+            {
+                return ResultadoTurnoDialogo.Rechazar(new[] { errorObra });
+            }
+
+            if (respuesta.Relacion is not null)
+            {
+                if (contexto.Pulso is null)
+                {
+                    return ResultadoTurnoDialogo.Rechazar(new[]
+                    {
+                        new MotivoRechazo("origen_ausente", "relacion.origen_diario", "una impresión relacional requiere un pulso verificable con episodios del diario"),
+                    });
+                }
+
+                var errorRelacion = GestorRelaciones.ValidarPropuesta(contexto.Pulso, respuesta, contexto.Estado);
+                if (errorRelacion is not null)
+                {
+                    return ResultadoTurnoDialogo.Rechazar(new[] { errorRelacion });
+                }
+            }
+
             // Fase de aplicación atómica en orden: intención → actos → memoria → frase.
             var etapas = new List<string>(4);
 
@@ -611,16 +752,32 @@ namespace CorazonPelican.Core.Dialogo
             var actosAplicados = new List<Acto>();
             var compromisosCreados = new List<CompromisoEstado>();
             var obrasRegaladas = new List<ObraPortafolio>();
+            var obrasVendidas = new List<ObraPortafolio>();
 
             if (respuesta.Actos is { Count: > 0 })
             {
                 foreach (var acto in respuesta.Actos)
                 {
-                    AplicarActo(acto, contexto.Estado, compromisosCreados, obrasRegaladas);
+                    AplicarActo(acto, contexto.Estado, compromisosCreados, obrasRegaladas, obrasVendidas);
                     actosAplicados.Add(acto);
                 }
 
                 etapas.Add(EtapasTurno.Actos);
+            }
+
+            if (respuesta.Obra is not null)
+            {
+                var pulsoObra = contexto.Pulso ?? new Pulso
+                {
+                    TiempoJuego = new TiempoJuego { Dia = contexto.Observacion.Dia, Hora = contexto.Observacion.Hora },
+                    Escena = string.Empty,
+                };
+                GestorPortafolio.AplicarPropuesta(contexto.Estado, contexto.Perfil, pulsoObra, respuesta.Obra);
+            }
+
+            if (respuesta.Relacion is not null && contexto.Pulso is not null)
+            {
+                GestorRelaciones.AplicarPropuesta(contexto.Estado, contexto.Pulso, respuesta);
             }
 
             var recuerdosCreados = new List<Recuerdo>();
@@ -659,7 +816,8 @@ namespace CorazonPelican.Core.Dialogo
                 compromisosCreados,
                 obrasRegaladas,
                 recuerdosCreados,
-                etapas);
+                etapas,
+                obrasVendidas);
         }
 
         internal static MotivoRechazo? PrevalidarMemoria(MemoriaPropuesta? memoria)
@@ -723,7 +881,8 @@ namespace CorazonPelican.Core.Dialogo
             Acto acto,
             EstadoPersonaje estado,
             List<CompromisoEstado> compromisosCreados,
-            List<ObraPortafolio> obrasRegaladas)
+            List<ObraPortafolio> obrasRegaladas,
+            List<ObraPortafolio>? obrasVendidas = null)
         {
             switch (acto.Tipo)
             {
@@ -733,6 +892,16 @@ namespace CorazonPelican.Core.Dialogo
                     obra.Estado = EstadosObra.Regalada;
                     obra.Destinatario = acto.Para;
                     obrasRegaladas.Add(obra);
+                    break;
+                }
+
+                case TiposActo.Vende:
+                {
+                    var obra = ValidadorActos.BuscarObra(estado, acto.ObraId!)!;
+                    obra.Estado = EstadosObra.Vendida;
+                    obra.Destinatario = acto.Para;
+                    obra.Precio ??= GestorPortafolio.PrecioFijoPorFormato(obra.Formato);
+                    obrasVendidas?.Add(obra);
                     break;
                 }
 

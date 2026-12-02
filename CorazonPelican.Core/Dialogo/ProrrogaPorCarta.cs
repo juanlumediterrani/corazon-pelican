@@ -6,6 +6,7 @@ using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Tiempo;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Dialogo
 {
@@ -180,7 +181,7 @@ namespace CorazonPelican.Core.Dialogo
             var cuerpo = carta.CuerpoTexto
                 .Replace("\r\n", "^", StringComparison.Ordinal)
                 .Replace("\n", "^", StringComparison.Ordinal);
-            return $"{cuerpo}^^(Al cerrar esta carta podrás responder si sigue abierta.)[#]{carta.Titulo}";
+            return $"{cuerpo}^^{TextosMotor.T("(Al cerrar esta carta podrás responder si sigue abierta.)")}[#]{carta.Titulo}";
         }
 
         /// <summary>
@@ -236,14 +237,14 @@ namespace CorazonPelican.Core.Dialogo
 
             var nota = prorroga.Estado switch
             {
-                EstadosProrroga.Aceptada => "Prórroga ya aceptada; no admite una segunda modificación.",
-                EstadosProrroga.Rechazada => "Prórroga ya rechazada; se conserva el plazo original.",
-                EstadosProrroga.Vencida => "El plazo vigente venció; esta carta permanece solo para lectura.",
+                EstadosProrroga.Aceptada => TextosMotor.T("Prórroga ya aceptada; no admite una segunda modificación."),
+                EstadosProrroga.Rechazada => TextosMotor.T("Prórroga ya rechazada; se conserva el plazo original."),
+                EstadosProrroga.Vencida => TextosMotor.T("El plazo vigente venció; esta carta permanece solo para lectura."),
                 _ when string.Equals(compromiso.Estado, EstadosCompromiso.Incumplido, StringComparison.Ordinal)
-                    => "El compromiso quedó incumplido; esta carta permanece solo para lectura.",
-                _ when !esDestinatario => "Esta carta está dirigida únicamente a la persona del compromiso.",
-                _ when puedeResponder => "Petición vigente: al cerrar la carta puedes aceptar o rechazar el nuevo plazo.",
-                _ => "La petición ya no está abierta para responder.",
+                    => TextosMotor.T("El compromiso quedó incumplido; esta carta permanece solo para lectura."),
+                _ when !esDestinatario => TextosMotor.T("Esta carta está dirigida únicamente a la persona del compromiso."),
+                _ when puedeResponder => TextosMotor.T("Petición vigente: al cerrar la carta puedes aceptar o rechazar el nuevo plazo."),
+                _ => TextosMotor.T("La petición ya no está abierta para responder."),
             };
 
             return new VistaCartaProrroga(carta, puedeResponder, prorroga.Estado, nota);
@@ -274,7 +275,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "carta_inexistente",
-                    "No se especificó ninguna carta de prórroga.",
+                    TextosMotor.T("No se especificó ninguna carta de prórroga."),
                     null);
             }
 
@@ -284,7 +285,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "carta_inexistente",
-                    "No existe ninguna petición de prórroga asociada a esta carta.",
+                    TextosMotor.T("No existe ninguna petición de prórroga asociada a esta carta."),
                     null);
             }
 
@@ -294,7 +295,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "no_autorizado",
-                    "Solo el destinatario del compromiso puede responder a esta carta.",
+                    TextosMotor.T("Solo el destinatario del compromiso puede responder a esta carta."),
                     null);
             }
 
@@ -304,7 +305,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "plazo_vencido",
-                    "El plazo del compromiso ya venció y no puede reactivarse con una respuesta tardía.",
+                    TextosMotor.T("El plazo del compromiso ya venció y no puede reactivarse con una respuesta tardía."),
                     null);
             }
 
@@ -314,7 +315,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "ya_resuelta",
-                    "Esta petición de prórroga ya había sido respondida.",
+                    TextosMotor.T("Esta petición de prórroga ya había sido respondida."),
                     ClonarTiempo(compromiso.PlazoVigente));
             }
 
@@ -324,7 +325,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     false,
                     "plazo_vencido",
-                    "El plazo vigente venció antes de recibir tu respuesta; el compromiso ha pasado a incumplido.",
+                    TextosMotor.T("El plazo vigente venció antes de recibir tu respuesta; el compromiso ha pasado a incumplido."),
                     null);
             }
 
@@ -338,7 +339,7 @@ namespace CorazonPelican.Core.Dialogo
                 return new ResultadoRespuestaProrroga(
                     true,
                     "prorroga_aceptada",
-                    $"Prórroga aceptada: el nuevo plazo es {FormatearTiempo(nuevoPlazo)}.",
+                    TextosMotor.F("Prórroga aceptada: el nuevo plazo es {0}.", FormatearTiempo(nuevoPlazo)),
                     ClonarTiempo(nuevoPlazo));
             }
 
@@ -348,7 +349,7 @@ namespace CorazonPelican.Core.Dialogo
             return new ResultadoRespuestaProrroga(
                 true,
                 "prorroga_rechazada",
-                $"Prórroga rechazada: se mantiene el plazo vigente ({FormatearTiempo(plazoOriginal)}).",
+                TextosMotor.F("Prórroga rechazada: se mantiene el plazo vigente ({0}).", FormatearTiempo(plazoOriginal)),
                 plazoOriginal);
         }
 
@@ -365,10 +366,10 @@ namespace CorazonPelican.Core.Dialogo
             var objeto = string.IsNullOrWhiteSpace(compromiso.Objeto) ? prorroga.Objeto : compromiso.Objeto;
             var plazoVigente = ClonarTiempo(compromiso.PlazoVigente);
             var plazoPropuesto = ClonarTiempo(prorroga.PlazoPropuesto);
-            var titulo = $"Carta de {remitente} · Prórroga";
+            var titulo = TextosMotor.F("Carta de {0} · Prórroga", remitente);
             var cuerpo =
-                $"Sobre lo que te prometí ({objeto}): hoy tengo el día demasiado apretado para llegar a tiempo." +
-                $"\nEl plazo vigente es {FormatearTiempo(plazoVigente)}, y quería pedirte si podemos dejarlo para {FormatearTiempo(plazoPropuesto)}." +
+                TextosMotor.F("Sobre lo que te prometí ({0}): hoy tengo el día demasiado apretado para llegar a tiempo.", objeto) +
+                "\n" + TextosMotor.F("El plazo vigente es {0}, y quería pedirte si podemos dejarlo para {1}.", FormatearTiempo(plazoVigente), FormatearTiempo(plazoPropuesto)) +
                 $"\n\n— {remitente}";
 
             return new CartaProrroga(
@@ -390,7 +391,7 @@ namespace CorazonPelican.Core.Dialogo
             var normalizado = ClonarTiempo(t);
             var horas = normalizado.Hora / 100;
             var minutos = normalizado.Hora % 100;
-            return string.Create(CultureInfo.InvariantCulture, $"día {normalizado.Dia}, {horas:00}:{minutos:00}");
+            return TextosMotor.F("día {0}, {1:00}:{2:00}", normalizado.Dia, horas, minutos);
         }
 
         private static TiempoJuego ClonarTiempo(TiempoJuego? origen)

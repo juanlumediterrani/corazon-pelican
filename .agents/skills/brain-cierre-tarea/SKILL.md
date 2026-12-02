@@ -33,9 +33,9 @@ Comprueba si el cambio altera decisiones o contratos vigentes:
 
 | Si modificaste... | Qué debes actualizar en el mismo commit |
 | --- | --- |
-| `schemas/*.schema.json`, `CorazonPelican.Core/Contrato/*`, `mente/contrato.py` | [`ADR-0005`](../../../docs/adr/0005-contrato-y-epoca.md) o nuevo `0007+` si cambia invariantes de época/contrato |
+| `schemas/*.schema.json`, `CorazonPelican.Core/Contrato/*`, `mente/contrato.py` | [`ADR-0005`](../../../docs/adr/0005-contrato-y-epoca.md) o nuevo `0008+` si cambia invariantes de época/contrato |
 | `CorazonPelican/Framework/IPelicanApi.cs`, `IntegracionPelicanModule.cs`, `ProtocoloMultijugador.cs` | [`docs/contrato-pelican4ever.md`](../../../docs/contrato-pelican4ever.md) y revisar contraparte en `MCP Pelican` |
-| Límites de `CorazonPelican.Core` (pureza, memoria, diálogo, atención) | ADR afectado (`0001..0006`) o nuevo ADR en [`docs/adr/README.md`](../../../docs/adr/README.md) |
+| Límites de `CorazonPelican.Core` (pureza, memoria, diálogo, atención) | ADR afectado (`0001..0007`) o nuevo ADR en [`docs/adr/README.md`](../../../docs/adr/README.md) |
 | Acuerdos de diseño o reglas `R-xx` | [`docs/decisiones.md`](../../../docs/decisiones.md) y tarea correspondiente en [`backlog/`](../../../backlog/README.md) |
 | Nueva ruta relevante o cambio estructural de carpetas | Tabla Código → Memoria en [`AGENTS.md`](../../../AGENTS.md) |
 

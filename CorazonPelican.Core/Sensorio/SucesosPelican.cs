@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Sensorio
 {
@@ -84,7 +85,7 @@ namespace CorazonPelican.Core.Sensorio
             if (tipo.StartsWith("festival.", StringComparison.OrdinalIgnoreCase))
             {
                 var detalle = string.IsNullOrWhiteSpace(evento.Summary) ? tipo : evento.Summary.Trim();
-                descripcion = $"celebración en el valle: {detalle}";
+                descripcion = TextosMotor.F("celebración en el valle: {0}", detalle);
             }
             else if (string.Equals(tipo, "host.announcement", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(evento.Summary))

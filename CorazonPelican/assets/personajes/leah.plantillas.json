@@ -326,16 +326,16 @@
       "Te fijas en {nombre} mientras se mueve."
     ],
     "objeto": [
-      "Te detienes un instante en {nombre}.",
-      "Miras de paso {nombre}."
+      "Te detienes en la forma de un objeto: {nombre}.",
+      "Un objeto te llama la atención: {nombre}."
     ],
     "terreno": [
       "Te quedas mirando {nombre}.",
-      "Reparas en los tonos de {nombre}."
+      "Observas {nombre} un momento."
     ],
     "suceso": [
-      "Notas lo ocurrido con {nombre}.",
-      "Anotas para ti {nombre}."
+      "Te enteras de lo ocurrido: {nombre}.",
+      "Tomas nota: {nombre}."
     ]
   },
   "huella": {

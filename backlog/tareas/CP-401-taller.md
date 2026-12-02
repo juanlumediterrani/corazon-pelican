@@ -1,7 +1,7 @@
 ---
 id: CP-401
 titulo: Taller · generador enchufable y script de asset de la prosa a la PNG
-estado: dormida
+estado: hecha
 prioridad: P2
 hito: F4
 depende_de: [CP-013, CP-002]
@@ -28,11 +28,11 @@ ADS §7 tras la decisión P-3. El generador principal y sus respaldos son los el
 
 ## Criterios de aceptación
 
-- [ ] pytest: toda salida usa solo colores de la paleta y mide exactamente lo que dicta el formato.
-- [ ] pytest: misma decisión + misma semilla → mismo hash.
-- [ ] Un SVG que excede el máximo de elementos se rechaza antes de rasterizar.
-- [ ] pytest con generador falso caído: se usa el respaldo y, sin respaldos, la obra queda como boceto.
-- [ ] El prompt de imagen enviado al generador no contiene nombres de jugadores.
+- [x] pytest: toda salida usa solo colores de la paleta y mide exactamente lo que dicta el formato.
+- [x] pytest: misma decisión + misma semilla → mismo hash.
+- [x] Un SVG que excede el máximo de elementos se rechaza antes de rasterizar.
+- [x] pytest con generador falso caído: se usa el respaldo y, sin respaldos, la obra queda como boceto.
+- [x] El prompt de imagen enviado al generador no contiene nombres de jugadores.
 
 ## Fuera de alcance
 

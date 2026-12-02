@@ -35,6 +35,8 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "relaciones")]
         public Dictionary<string, RelacionEstado> Relaciones { get; set; } = new();
 
+        [DataMember(Name = "escultura"), JsonPropertyName("escultura")] public PiezaTallada? Escultura { get; set; }
+
         [JsonPropertyName("portafolio")]
         [DataMember(Name = "portafolio")]
         public List<ObraPortafolio> Portafolio { get; set; } = new();
@@ -58,6 +60,10 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("iniciativa_social")]
         [DataMember(Name = "iniciativa_social")]
         public IniciativaSocialEstado? IniciativaSocial { get; set; }
+
+        [JsonPropertyName("sucesos_humor_aplicados")]
+        [DataMember(Name = "sucesos_humor_aplicados")]
+        public List<string>? SucesosHumorAplicados { get; set; }
 
         /// <summary>
         /// Registra un nuevo episodio en el diario con identificador estable único para este personaje
@@ -241,6 +247,10 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "obra_id")]
         public string ObraId { get; set; } = "";
 
+        [JsonPropertyName("formato")]
+        [DataMember(Name = "formato")]
+        public string Formato { get; set; } = "";
+
         [JsonPropertyName("estado")]
         [DataMember(Name = "estado")]
         public string Estado { get; set; } = "";
@@ -253,6 +263,18 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "nota")]
         public string Nota { get; set; } = "";
 
+        [JsonPropertyName("texto")]
+        [DataMember(Name = "texto")]
+        public string? Texto { get; set; }
+
+        [JsonPropertyName("intentos")]
+        [DataMember(Name = "intentos")]
+        public int Intentos { get; set; }
+
+        [JsonPropertyName("precio")]
+        [DataMember(Name = "precio")]
+        public int? Precio { get; set; }
+
         [JsonPropertyName("escena_origen")]
         [DataMember(Name = "escena_origen")]
         public string EscenaOrigen { get; set; } = "";
@@ -260,6 +282,10 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("png_base64")]
         [DataMember(Name = "png_base64")]
         public string? PngBase64 { get; set; }
+
+        [JsonPropertyName("hash_sprite")]
+        [DataMember(Name = "hash_sprite")]
+        public string? HashSprite { get; set; }
 
         [JsonPropertyName("destinatario")]
         [DataMember(Name = "destinatario")]
@@ -362,6 +388,10 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("intensidad_inicial")]
         [DataMember(Name = "intensidad_inicial")]
         public double IntensidadInicial { get; set; }
+
+        [JsonPropertyName("valencia")]
+        [DataMember(Name = "valencia")]
+        public string? Valencia { get; set; }
 
         [JsonPropertyName("origen_diario")]
         [DataMember(Name = "origen_diario")]

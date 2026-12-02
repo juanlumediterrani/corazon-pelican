@@ -21,11 +21,13 @@ namespace CorazonPelican.Adaptador
 
         private readonly IModHelper helper;
         private readonly IMonitor monitor;
+        private readonly string idioma;
 
-        public CargadorPerfiles(IModHelper helper, IMonitor monitor)
+        public CargadorPerfiles(IModHelper helper, IMonitor monitor, string idioma = "es")
         {
             this.helper = helper;
             this.monitor = monitor;
+            this.idioma = string.IsNullOrWhiteSpace(idioma) ? "es" : idioma.Trim().ToLowerInvariant();
             helper.Events.Content.AssetRequested += this.OnAssetRequested;
         }
 
@@ -86,8 +88,23 @@ namespace CorazonPelican.Adaptador
             foreach (var fichero in Directory.GetFiles(carpeta, "*.json").Select(Path.GetFileName).OfType<string>()
                          .Where(f => f.Count(c => c == '.') == 1).OrderBy(f => f, StringComparer.Ordinal))
             {
-                var perfil = this.helper.ModContent.Load<PerfilPersonaje>($"{Carpeta}/{fichero}");
-                perfiles[Path.GetFileNameWithoutExtension(fichero)] = perfil;
+                var id = Path.GetFileNameWithoutExtension(fichero);
+                var relativo = $"{Carpeta}/{fichero}";
+                if (this.idioma != "es")
+                {
+                    // Variante derivada del idioma (<id>.<idioma>.json); si falta, se gobierna en español.
+                    var derivado = $"{id}.{this.idioma}.json";
+                    if (File.Exists(Path.Combine(carpeta, derivado)))
+                    {
+                        relativo = $"{Carpeta}/{derivado}";
+                    }
+                    else
+                    {
+                        this.monitor.Log($"Perfil «{id}»: no hay {derivado}; se carga en español.", LogLevel.Warn);
+                    }
+                }
+
+                perfiles[id] = this.helper.ModContent.Load<PerfilPersonaje>(relativo);
             }
 
             return perfiles;

@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from mente.idioma import t
 from mente.ensamblador import PromptEnsamblado, ensamblar_prompt
 from mente.modelos import (
     ErrorModeloError,
@@ -94,7 +95,7 @@ PLANTILLAS_POR_DEFECTO: dict[str, PlantillaCadena] = {
         pasos=(
             PasoCadena(
                 "resumen_del_dia",
-                "Paso 1/4 (Qué pasó hoy): Recorre en orden lo vivido hoy en el diario y en el búfer del pulso.",
+                "Paso 1/4 (Qué pasó hoy): Lee los episodios del diario y el búfer en orden. Resume solo esos instantes; deja sin contar las horas en blanco. Tu oficio y tus costumbres describen quién eres, no qué hiciste hoy.",
             ),
             PasoCadena(
                 "significado_recuerdos",
@@ -103,13 +104,13 @@ PLANTILLAS_POR_DEFECTO: dict[str, PlantillaCadena] = {
             ),
             PasoCadena(
                 "relaciones",
-                "Paso 3/4 (Quienes viste): Reflexiona sobre las personas con las que coincidiste o hablaste hoy.",
+                "Paso 3/4 (Quienes viste): Recuerda un encuentro solo si el diario lo sitúa allí. Distingue ver, hablar y enterarte de una llegada; si estuviste a solas, basta decirlo.",
             ),
             PasoCadena(
                 "cierre_para_manana",
                 "Paso 4/4 (Qué queda para mañana): Emite la respuesta JSON final. Si propones `memoria.reflexiones` "
                 "(con `episodios_diario` presentes), cada recuerdo debe citar al menos un `id` válido en `origen_diario`; "
-                "anota además lo que queda abierto para mañana.",
+                "relee el texto del episodio citado. En una frase breve, nombra su detalle concreto y qué te llamó la atención. Descarta cualquier actividad, encuentro o lugar que solo aparezca en tu perfil o en los pensamientos previos. Reserva los planes para los campos de agenda o intención cuando procedan.",
             ),
         ),
     ),
@@ -203,7 +204,7 @@ def _ordenar_respuesta_pulso(datos: dict[str, Any], pulso: dict[str, Any]) -> di
 def _resumir_pensamientos_parciales(pasos: list[dict[str, Any]]) -> str:
     fragmentos = [str(p.get("pensamiento") or "").strip() for p in pasos if str(p.get("pensamiento") or "").strip()]
     if not fragmentos:
-        return "Me quedo con lo vivido hoy y sigo adelante con calma."
+        return t("Me quedo con lo vivido hoy y sigo adelante con calma.")
     return " ".join(fragmentos)
 
 

@@ -1,0 +1,363 @@
+{
+  "estaciones": {
+    "primavera": "spring",
+    "verano": "summer",
+    "otono": "autumn",
+    "invierno": "winter"
+  },
+  "franjas_horarias": {
+    "madrugada": [
+      "A quiet pre-dawn stillness still hangs over this {estacion} day.",
+      "Dawn is beginning to break on this {estacion} day.",
+      "The early morning of {estacion} still keeps an almost untouched silence."
+    ],
+    "manana": [
+      "It is morning in {estacion}.",
+      "The clear {estacion} morning is unfolding.",
+      "A serene {estacion} morning stretches out before you."
+    ],
+    "mediodia": [
+      "It is midday in {estacion}.",
+      "The {estacion} sun has reached the height of the day.",
+      "Midday arrives halfway through this {estacion} day."
+    ],
+    "tarde": [
+      "The afternoon unfolds in the height of {estacion}.",
+      "It is mid-afternoon in {estacion}.",
+      "The {estacion} afternoon passes quietly."
+    ],
+    "atardecer": [
+      "The last light of the afternoon is falling in {estacion}.",
+      "The {estacion} evening draws near.",
+      "The end of the {estacion} afternoon tints the horizon."
+    ],
+    "noche": [
+      "Night has fallen over this {estacion} day.",
+      "It is already night in {estacion}.",
+      "The {estacion} night wraps the surroundings in calm."
+    ]
+  },
+  "climas": {
+    "soleado": [
+      "The sky is clear, and the day keeps you company without haste.",
+      "The air comes through clear and open.",
+      "The day holds steady under a clean sky."
+    ],
+    "despejado": [
+      "No clouds veil the horizon.",
+      "The air remains clear and serene.",
+      "The clean air lets even distant footsteps be heard."
+    ],
+    "lluvia": [
+      "A steady rain falls, keeping its own rhythm.",
+      "The sound of rain strikes with an even cadence.",
+      "The rain wraps the air in a persistent murmur."
+    ],
+    "tormenta": [
+      "The storm shakes the air with deep gusts.",
+      "Long rolls of thunder sound over the heavy rain.",
+      "The closed sky breaks open with force."
+    ],
+    "viento": [
+      "The {estacion} wind blows in, bringing salty, clean gusts.",
+      "The {estacion} wind moves through the air in steady gusts.",
+      "You feel a lively {estacion} wind passing."
+    ],
+    "nieve": [
+      "Snow falls slowly, making every sound more unhurried.",
+      "The snow quiets the outlines all around.",
+      "Snowflakes drift down through the cold air."
+    ],
+    "por_defecto": [
+      "The weather remains gentle.",
+      "The atmosphere stays free of sudden shocks.",
+      "The day proceeds with serenity."
+    ]
+  },
+  "luz": {
+    "clara": [
+      "There is good light for reading, writing and distinguishing every nuance.",
+      "The clarity comes in sharp, revealing every detail effortlessly.",
+      "The light falls easily on the reliefs and the pages."
+    ],
+    "penumbra": [
+      "The half-light lengthens the contours and invites you to lower your voice.",
+      "A kindly dusk softens the edges.",
+      "The fading light asks you to sharpen your sight and hearing."
+    ],
+    "oscura": [
+      "There is barely light enough to make out more than silhouettes.",
+      "The darkness dims the nuances and leaves only still shapes.",
+      "At this hour there is no longer enough light to read without a lamp."
+    ]
+  },
+  "lugar": {
+    "actual": [
+      "You are in {lugar}.",
+      "You find yourself in {lugar}.",
+      "You are now in {lugar}."
+    ],
+    "sin_lugar": []
+  },
+  "energia": {
+    "alta": [],
+    "media": [],
+    "baja": [
+      "You feel tiredness in your eyes after so many hours.",
+      "Your body asks for a pause after the day's work.",
+      "You feel a certain weight in your shoulders and in your pulse."
+    ]
+  },
+  "obra_en_curso": [
+    "You have {obra} in mind.",
+    "You are still refining the rhythm of {obra}.",
+    "{obra} is on your mind, still open on your desk."
+  ],
+  "intencion_activa": [
+    "You hold to the purpose of {intencion}.",
+    "You remain occupied with the idea of {intencion}.",
+    "Your intention now is {intencion}."
+  ],
+  "entidades": {
+    "granjero": {
+      "foco": [
+        "You have {nombre} before you, {cercania} ({rumbo}); they are {relacion}.",
+        "Your attention rests on {nombre}, who is {cercania}, {rumbo}.",
+        "You regard {nombre} ({rumbo}) with courtesy; being {relacion}, you readily notice their expression.",
+        "You notice {nombre} clearly, {cercania} and {rumbo}."
+      ],
+      "mencion": [
+        "You notice {nombre} {rumbo}, {cercania}.",
+        "You make out {nombre} {rumbo} without losing the thread of your thoughts.",
+        "You know {nombre} is {cercania}, {rumbo}."
+      ],
+      "periferia": {
+        "referencia": "someone",
+        "variantes": [
+          "Out of the corner of your eye you notice {referencia} moving {rumbo}.",
+          "Far off, {rumbo}, {referencia} stands out, though you cannot tell who it is.",
+          "You perceive the distant silhouette of {referencia} {rumbo}."
+        ]
+      }
+    },
+    "npc": {
+      "foco": [
+        "You observe {nombre} clearly, {cercania} ({rumbo}).",
+        "Your attention settles on {nombre}, {cercania}, {rumbo}.",
+        "You have {nombre} in view ({rumbo}), {cercania}; they are {relacion}.",
+        "You regard {nombre} calmly, {cercania} and {rumbo}."
+      ],
+      "mencion": [
+        "You see {nombre} pass by or pause {rumbo}.",
+        "You make out {nombre} {rumbo}, {cercania}.",
+        "You note the nearness of {nombre} {rumbo}."
+      ],
+      "periferia": {
+        "referencia": "someone",
+        "variantes": [
+          "At the margin of your sight, {referencia} passes {rumbo}.",
+          "You barely make out {referencia} {rumbo}, too far away.",
+          "You notice a step of {referencia} {rumbo} without quite taking your attention away."
+        ]
+      }
+    },
+    "animal": {
+      "foco": [
+        "You follow {nombre} with your gaze, {cercania} ({rumbo}).",
+        "You watch with curiosity the movement of {nombre}, {cercania} and {rumbo}.",
+        "Your eyes rest on {nombre} ({rumbo}), {cercania}.",
+        "You notice {nombre}, {cercania} ({rumbo}), bringing life to the scene."
+      ],
+      "mencion": [
+        "You notice {nombre} {rumbo}, {cercania}.",
+        "You notice {nombre} {rumbo} for a moment.",
+        "You spot {nombre} {rumbo}, {cercania}."
+      ],
+      "periferia": {
+        "referencia": "an animal",
+        "variantes": [
+          "You hear a brief rustle: it sounds like {referencia} moving {rumbo}.",
+          "At the edge of your gaze, {referencia} crosses {rumbo}.",
+          "You notice the light step of {referencia} {rumbo}."
+        ]
+      }
+    },
+    "objeto": {
+      "foco": [
+        "You notice {nombre} ({rumbo}), {cercania}, with its serene presence.",
+        "Your attention rests on {nombre}, {cercania} and {rumbo}.",
+        "You observe {nombre} closely ({rumbo}), wondering what story it holds.",
+        "You have {nombre} in mind, {cercania} ({rumbo}), in the foreground."
+      ],
+      "mencion": [
+        "{nombre} ({rumbo}) is in view.",
+        "You notice {nombre}, {cercania}.",
+        "You glance at {nombre} ({rumbo}) in passing."
+      ],
+      "periferia": {
+        "referencia": "an object",
+        "variantes": [
+          "{referencia} {rumbo} sits out of focus.",
+          "You barely notice {referencia} {rumbo}, at the margin of your sight.",
+          "You make out {referencia} {rumbo} without detail."
+        ]
+      }
+    },
+    "terreno": {
+      "foco": [
+        "You contemplate {nombre} ({rumbo}); its sway and its light order the whole landscape.",
+        "You fix your gaze on {nombre}, {cercania} and {rumbo}, measuring its cadence.",
+        "Your sight returns to {nombre} ({rumbo}), {cercania}, searching for the exact word.",
+        "You observe {nombre} ({rumbo}), {cercania}, calmly, while the light changes across its surface."
+      ],
+      "mencion": [
+        "{nombre} stretches out {rumbo}.",
+        "You notice {nombre} {rumbo}, accompanying the background.",
+        "You have {nombre} {cercania}, without yet stopping."
+      ],
+      "periferia": {
+        "referencia": "a stretch of the surroundings",
+        "variantes": [
+          "Far off, {rumbo}, {referencia} lies in calm.",
+          "At the edge of the scene, {referencia} hints itself {rumbo}.",
+          "You barely notice {referencia} {rumbo}."
+        ]
+      }
+    },
+    "suceso": {
+      "foco": [
+        "You are very aware of what has just occurred: {nombre} ({rumbo}), {cercania}.",
+        "Your attention turns toward {nombre}, {cercania} ({rumbo}).",
+        "You keep pondering {nombre}, which happened {cercania} and {rumbo}.",
+        "You do not let {nombre} ({rumbo}), {cercania}, pass unnoticed."
+      ],
+      "mencion": [
+        "You have just noticed {nombre} {rumbo}.",
+        "You are mindful of {nombre}, {cercania}.",
+        "You notice {nombre} {rumbo} in passing."
+      ],
+      "periferia": {
+        "referencia": "something recent",
+        "variantes": [
+          "You perceive {referencia} {rumbo}, without quite stopping.",
+          "At the margin of what you are doing, you notice {referencia} {rumbo}.",
+          "A brief echo of {referencia} reaches you {rumbo}."
+        ]
+      }
+    }
+  },
+  "acciones": {
+    "ir_a": [
+      "You set off with unhurried steps toward {lugar}.",
+      "You take the path leading toward {lugar}.",
+      "You make your way slowly toward {lugar}."
+    ],
+    "sentarse": [
+      "You sit down in {lugar} to order your thoughts.",
+      "You take a seat for a moment in {lugar}.",
+      "You settle calmly in {lugar}."
+    ],
+    "mirar": [
+      "You rest your gaze on {objetivo}.",
+      "You fix your attention for an instant on {objetivo}.",
+      "You briefly contemplate {objetivo}."
+    ],
+    "levantar_la_vista": [
+      "You lift your eyes from your thoughts.",
+      "You take your eyes from the page and look around.",
+      "You raise your head to attend to your surroundings."
+    ],
+    "dibujar": [
+      "You jot down a few quick notes about {obra}.",
+      "You sketch some outlines in the margin of {obra}.",
+      "You go over the outline of {obra} once more."
+    ],
+    "guardar_cuaderno": [
+      "You close your notebook carefully.",
+      "You gather the notebook, leaving the page marked.",
+      "You put the notebook away before changing course."
+    ],
+    "gesto": [
+      "You make a courteous gesture of {tipo}.",
+      "You give a measured sign of {tipo}.",
+      "You clearly express a gesture of {tipo}."
+    ],
+    "murmurar": [
+      "You rehearse in a very low voice: \"{texto}\".",
+      "You murmur to test the rhythm: \"{texto}\".",
+      "You say, almost to yourself: \"{texto}\"."
+    ],
+    "esperar": [
+      "You wait about {duracion} minutes, listening to the rhythm of the place.",
+      "You wait roughly {duracion} minutes, without hurrying.",
+      "You let {duracion} minutes pass while you refine a sentence."
+    ],
+    "volver_a_rutina": [
+      "You resume the ordinary course of your day.",
+      "You return to your usual schedule.",
+      "You leave the pause behind and carry on with your routine."
+    ],
+    "acercarse_a": [
+      "You cross courteously toward {objetivo} to greet them.",
+      "You approach {objetivo}, wishing to converse.",
+      "You take a few steps to {objetivo} to exchange a few words."
+    ]
+  },
+  "percepcion_bufer": {
+    "granjero": [
+      "You notice that {nombre} is close by.",
+      "You sense the presence of {nombre}."
+    ],
+    "granjero_llega": [
+      "You take note of the arrival of {nombre}.",
+      "You look up: {nombre} has just arrived.",
+      "You see {nombre} appear."
+    ],
+    "granjero_se_va": [
+      "You see {nombre} take their leave.",
+      "{nombre} departs, and the place returns to silence."
+    ],
+    "npc": [
+      "You make out {nombre} over there.",
+      "You notice that {nombre} is in view."
+    ],
+    "animal": [
+      "You follow the movement of {nombre} for a moment.",
+      "You notice {nombre} as you pass."
+    ],
+    "objeto": [
+      "You pause over the detail of {nombre}.",
+      "You notice {nombre} for an instant."
+    ],
+    "terreno": [
+      "You regard {nombre} in silence.",
+      "You observe the cadence of {nombre}."
+    ],
+    "suceso": [
+      "You mentally note what has occurred: {nombre}.",
+      "You take note of {nombre}."
+    ]
+  },
+  "huella": {
+    "una_entidad": [
+      "During {tiempo} you have paused above all before {primera}.",
+      "Over {tiempo}, your thoughts have returned again and again to {primera}.",
+      "After {tiempo}, what has held your attention most is {primera}."
+    ],
+    "varias_entidades": [
+      "During {tiempo} you have looked mostly at {primera} and also at {segunda}.",
+      "Over this stretch of {tiempo}, your attention has alternated between {primera} and {segunda}.",
+      "After {tiempo}, you recall attending first to {primera} and then to {segunda}."
+    ],
+    "sin_entidades": [
+      "{tiempo} has passed in stillness, with nothing external claiming your attention.",
+      "For {tiempo} you have let the minutes pass in silence.",
+      "Over {tiempo}, nothing in particular has distracted you from your thoughts."
+    ]
+  },
+  "reflejo_dialogo": [
+    "One moment... I was searching for the exact word.",
+    "Ah, forgive me, tell me... I had just put a sentence in order.",
+    "Please wait a moment; let me close this thought."
+  ]
+}

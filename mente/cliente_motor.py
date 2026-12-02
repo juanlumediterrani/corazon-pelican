@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +30,8 @@ from mente.modelos import (
     estrechar_esquema,
     validar_respuesta_estrechada,
 )
+from mente.obras_texto import FORMATOS_TEXTO, elaborar_obra_texto
+from mente.obras_visuales import FORMATOS_VISUALES, elaborar_obra_visual
 from mente.recuperacion import recuperar_recuerdos
 
 
@@ -188,6 +191,25 @@ class ClienteMotor:
         resp.raise_for_status()
         return resp.json()
 
+    def subir_sprite_obra(
+        self,
+        obra_id: str,
+        *,
+        epoca: str,
+        personaje: str,
+        png_bytes: bytes,
+        hash_contenido: str,
+    ) -> dict[str, Any]:
+        payload = {
+            "epoca": epoca,
+            "personaje": personaje,
+            "png_base64": base64.b64encode(png_bytes).decode("ascii"),
+            "hash": hash_contenido,
+        }
+        resp = self._client.post(f"/obras/{obra_id}/sprite", json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
 
 @dataclass(frozen=True)
 class ResultadoPulso:
@@ -335,6 +357,8 @@ class CicloMente:
         max_recuerdos_contexto: int | None = None,
         recuperar_memoria_automatica: bool = True,
         plantillas_cadenas: Mapping[Any, Any] | None = None,
+        resolvedor_voz: Callable[[str], str] | None = None,
+        autocritica_obra_texto: bool = True,
     ) -> None:
         self.cliente = cliente
         self.modelo = modelo
@@ -349,9 +373,27 @@ class CicloMente:
         self.max_recuerdos_contexto = max_recuerdos_contexto
         self.recuperar_memoria_automatica = bool(recuperar_memoria_automatica)
         self.plantillas_cadenas = plantillas_cadenas
+        self.resolvedor_voz = resolvedor_voz
+        self.autocritica_obra_texto = bool(autocritica_obra_texto)
+        self._voces_por_personaje: dict[str, str] = {}
         self.cursor = self.almacen_cursor.cargar()
         self.cache_memoria: dict[str, dict[str, Any]] = {}
         self._prefijos_cache_costes: set[str] = set()
+        self._sprites_pendientes: dict[tuple[str, int], Any] = {}
+
+    def _voz_para_pulso(self, pulso: dict[str, Any]) -> str:
+        personaje = str(pulso.get("personaje") or "").strip()
+        if not personaje or self.resolvedor_voz is None:
+            return self.voz
+        if personaje in self._voces_por_personaje:
+            return self._voces_por_personaje[personaje]
+        try:
+            resuelta = self.resolvedor_voz(personaje)
+        except OSError:
+            resuelta = ""
+        voz_final = resuelta if isinstance(resuelta, str) and resuelta.strip() else self.voz
+        self._voces_por_personaje[personaje] = voz_final
+        return voz_final
 
     def _reiniciar_por_cambio_epoca(self, nueva_epoca: str | None) -> None:
         self.cache_memoria.clear()
@@ -567,7 +609,7 @@ class CicloMente:
                 return None, ["Presupuesto diario de tokens agotado antes del reintento."], intentos, "presupuesto_agotado"
 
             prompt = ensamblar_prompt(
-                self.voz,
+                self._voz_para_pulso(pulso),
                 pulso,
                 recuerdos=recuerdos,
                 motivos_rechazo=motivos_actuales or None,
@@ -659,11 +701,12 @@ class CicloMente:
         es_cadena: bool,
     ) -> tuple[dict[str, Any] | None, list[str], int, str]:
         motivo = str(pulso.get("motivo") or "")
+        voz_pulso = self._voz_para_pulso(pulso)
         if es_cadena:
             res_cadena = ejecutar_cadena(
                 pulso,
                 self.modelo,
-                self.voz,
+                voz_pulso,
                 recuerdos=recuerdos,
                 motivos_rechazo=motivos_rechazo,
                 plantillas=self.plantillas_cadenas,
@@ -680,7 +723,7 @@ class CicloMente:
             )
             return res_cadena.respuesta, res_cadena.errores, res_cadena.intentos_modelo, res_cadena.estado
 
-        return self._generar_y_validar(
+        candidata, errores, intentos, estado_local = self._generar_y_validar(
             pulso,
             esquema,
             recuerdos=recuerdos,
@@ -688,6 +731,65 @@ class CicloMente:
             es_reformulacion=es_reformulacion,
             es_cadena=False,
         )
+        if candidata is not None and self.autocritica_obra_texto:
+            obra = candidata.get("obra")
+            if (
+                isinstance(obra, dict)
+                and obra.get("formato") in FORMATOS_TEXTO
+                and "intentos" not in obra
+                and obra.get("estado") != "descartada"
+            ):
+                obra_final, llamadas_extra = elaborar_obra_texto(
+                    pulso,
+                    voz_pulso,
+                    obra,
+                    self.modelo,
+                    recuerdos=recuerdos,
+                    puede_llamar=lambda: self._puede_llamar_modelo(motivo, False),
+                    al_llamar_modelo=lambda prompt, bruto: self._registrar_coste_llamada(
+                        pulso=pulso,
+                        prompt=prompt,
+                        respuesta=bruto,
+                        es_cadena=False,
+                    ),
+                )
+                intentos += llamadas_extra
+                candidata = {**candidata, "obra": obra_final}
+                errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
+                if errores_obra:
+                    return None, errores_obra, intentos, "rechazada_local"
+            elif (
+                isinstance(obra, dict)
+                and obra.get("formato") in FORMATOS_VISUALES
+                and "intentos" not in obra
+                and obra.get("estado") != "descartada"
+            ):
+                obra_final, res_taller, llamadas_extra = elaborar_obra_visual(
+                    pulso,
+                    voz_pulso,
+                    obra,
+                    self.modelo,
+                    recuerdos=recuerdos,
+                    puede_llamar=lambda: self._puede_llamar_modelo(motivo, False),
+                    al_llamar_modelo=lambda prompt, bruto: self._registrar_coste_llamada(
+                        pulso=pulso,
+                        prompt=prompt,
+                        respuesta=bruto,
+                        es_cadena=False,
+                    ),
+                )
+                intentos += llamadas_extra
+                candidata = {**candidata, "obra": obra_final}
+                if (
+                    res_taller is not None
+                    and not res_taller.como_boceto
+                    and obra_final.get("estado") != "descartada"
+                ):
+                    self._sprites_pendientes[(str(pulso.get("epoca") or ""), int(pulso["id"]))] = res_taller
+                errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
+                if errores_obra:
+                    return None, errores_obra, intentos, "rechazada_local"
+        return candidata, errores, intentos, estado_local
 
     def procesar_pulso(
         self,
@@ -737,6 +839,19 @@ class CicloMente:
         resultado_motor = self.cliente.enviar_respuesta(respuesta)
         estado_motor = resultado_motor.get("estado")
         if estado_motor == "aceptada":
+            sprite_pendiente = self._sprites_pendientes.pop((epoca, pulso_id), None)
+            obra_id_asignado = resultado_motor.get("obra_id")
+            if sprite_pendiente is not None and isinstance(obra_id_asignado, str) and obra_id_asignado:
+                try:
+                    self.cliente.subir_sprite_obra(
+                        obra_id_asignado,
+                        epoca=epoca,
+                        personaje=str(pulso.get("personaje") or ""),
+                        png_bytes=sprite_pendiente.png_bytes,
+                        hash_contenido=sprite_pendiente.sha256,
+                    )
+                except httpx.HTTPError:
+                    pass
             if respuesta.get("memoria") or respuesta.get("humor"):
                 self.cache_memoria.pop(str(pulso.get("personaje") or ""), None)
             self.telemetria.registrar(

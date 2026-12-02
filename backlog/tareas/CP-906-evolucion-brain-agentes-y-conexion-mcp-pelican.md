@@ -1,7 +1,8 @@
 ---
 id: CP-906
 titulo: Evolucionar documentación a Project Brain (estándar Niu D'Ocells) y conectar contratos con MCP Pelican
-estado: pendiente
+estado: hecha
+fecha: 2026-12-01
 prioridad: P2
 hito: D
 depende_de: [CP-901]
@@ -31,10 +32,10 @@ Evolucionar la documentación de *Corazón Pelican* hacia un **Project Brain ope
 
 ## Criterios de aceptación
 
-- [ ] `docs/adr/README.md` indexa `0001..0006` sin colisiones y los 6 ADRs declaran `Estado`, `Fecha` y `Ámbito` en sus primeras 20 líneas.
-- [ ] `AGENTS.md` (`< 150` líneas, `< 20 KB`, sin frontmatter) declara exclusiones, precedencia, enrutamiento Código → ADR/Schema y regla de *write-back*.
-- [ ] Existe contrato explícito de puente con *Pelican 4Ever* legible por sección vía `read_contract("corazon-pelican", ...)` en `MCP Pelican`.
-- [ ] Suite completa (`dotnet test CorazonPelican.sln -p:EnableModDeploy=false -p:EnableModZip=false` y `python3 -m pytest -q`) en verde incluyendo verificador de Brain, y `get_ecosystem_map("corazon-pelican")` en `MCP Pelican` reporta cumplimiento al 100 %.
+- [x] `docs/adr/README.md` indexa `0001..0006` sin colisiones y los 6 ADRs declaran `Estado`, `Fecha` y `Ámbito` en sus primeras 20 líneas. (`docs/adr/README.md` indexa `0001..0007`, retirado `.gitkeep`, verificado en `BrainContractTests.Adrs_indexados_sin_colisiones_y_con_metadatos_en_cabecera` y `test_brain_contract.py`)
+- [x] `AGENTS.md` (`< 150` líneas, `< 20 KB`, sin frontmatter) declara exclusiones, precedencia, enrutamiento Código → ADR/Schema y regla de *write-back*. (`AGENTS.md` + `CLAUDE.md` con `@AGENTS.md`, verificado en `BrainContractTests.Agents_md_cumple_limites_y_estructura_operativa`)
+- [x] Existe contrato explícito de puente con *Pelican 4Ever* legible por sección vía `read_contract("corazon-pelican", ...)` en `MCP Pelican`. (`docs/contrato-pelican4ever.md` registrado como `pelican4ever-bridge` y validado en `BrainContractTests.Contrato_pelican4ever_documenta_constantes_del_puente`)
+- [x] Suite completa (`dotnet test CorazonPelican.sln -p:EnableModDeploy=false -p:EnableModZip=false` y `python3 -m pytest -q`) en verde incluyendo verificador de Brain, y `get_ecosystem_map("corazon-pelican")` en `MCP Pelican` reporta cumplimiento al 100 %. (`BrainContractTests`, `mente/tests/test_brain_contract.py` y `BrainEcosystem.get_ecosystem_map("corazon-pelican")` en `compliant`)
 
 ## Fuera de alcance
 

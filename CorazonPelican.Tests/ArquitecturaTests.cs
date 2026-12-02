@@ -19,8 +19,9 @@ public class ArquitecturaTests
         Assert.DoesNotContain(prohibido, referencias);
     }
 
-    /// <summary>Equivale a <c>grep -ri leah CorazonPelican.Core</c> (criterio de CP-003).</summary>
+    /// <summary>Equivale a <c>grep -ri leah CorazonPelican.Core</c> (criterio de CP-003 y CP-410).</summary>
     [Theory]
+    [InlineData("elliott")]
     [InlineData("leah")]
     [InlineData("pierre")]
     public void El_codigo_de_core_no_nombra_personajes(string personaje)

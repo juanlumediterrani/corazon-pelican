@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
 
@@ -46,7 +47,8 @@ namespace CorazonPelican.Core.Intencion
             Observacion observacion,
             IReadOnlyList<EntidadEnBanda> bandas,
             EjecutorCuerpo ejecutor,
-            long ahoraMs)
+            long ahoraMs,
+            HumorVigente? humor = null)
         {
             if (observacion is null)
             {
@@ -81,6 +83,11 @@ namespace CorazonPelican.Core.Intencion
 
                 var cond = regla.Si ?? new CondicionReflejo();
                 if (!CoincideActividadContinua(cond.ActividadContinua, ejecutor.Continua))
+                {
+                    continue;
+                }
+
+                if (!CoincideHumorReflejo(regla, cond, humor))
                 {
                     continue;
                 }
@@ -156,6 +163,33 @@ namespace CorazonPelican.Core.Intencion
             }
 
             return tramoAplicable?.Ensenar ?? false;
+        }
+
+        private static bool CoincideHumorReflejo(ReglaReflejo regla, CondicionReflejo cond, HumorVigente? humor)
+        {
+            var valenciaActual = ValenciasHumor.Normalizar(humor?.Valencia);
+            if (!string.IsNullOrWhiteSpace(cond.ValenciaHumor))
+            {
+                var esperada = ValenciasHumor.Normalizar(cond.ValenciaHumor);
+                if (esperada is null || valenciaActual != esperada)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            // Con humor negativo intenso, los gestos de saludo espontáneo se inhiben salvo que la regla los pida expresamente (ADR-0008).
+            if (valenciaActual == ValenciasHumor.Negativo
+                && humor is not null
+                && humor.Intensidad >= 0.65
+                && string.Equals(regla.Accion, "gesto", StringComparison.Ordinal)
+                && string.Equals(regla.Tipo, "saludo", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private static bool CoincideActividadContinua(string? esperada, string? actual)

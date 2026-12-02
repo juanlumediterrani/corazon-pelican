@@ -1,0 +1,60 @@
+{
+  "id": 1120,
+  "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
+  "personaje": "elliott",
+  "motivo": "interlocucion",
+  "tiempo_juego": { "dia": 69, "hora": 1410 },
+  "escena": "Estás en la orilla frente a tu cabaña. Tienes delante a Ana (suroeste); es amiga de confianza. Ha llegado un regalo de Ana: Tinta de calamar (te encanta).",
+  "hechos": {
+    "energia": "media",
+    "cerca": [
+      { "ref": "farmer:1", "nombre": "Ana", "corazones": 6, "distancia": 2 }
+    ],
+    "formatos_obra": ["apunte", "poema", "manuscrito"],
+    "regalo_recibido": {
+      "de": "farmer:1",
+      "objeto": "Tinta de calamar",
+      "objeto_id": "(O)814",
+      "gusto": "encanta"
+    }
+  },
+  "acciones_disponibles": ["ir_a(orilla_playa)", "levantar_la_vista", "gesto", "esperar", "volver_a_rutina"],
+  "lugares": [
+    { "id": "orilla_playa", "prosa": "la orilla frente a tu cabaña" },
+    { "id": "escritorio", "prosa": "tu escritorio junto a la ventana" }
+  ],
+  "bufer": [
+    { "hora": 1410, "prosa": "Ana te ha traído Tinta de calamar a la playa.", "saliencia": 0.92 }
+  ],
+  "huella": {
+    "desde_ultimo_pensamiento_min_juego": 15,
+    "prosa": "El olor a sal y la llegada de Ana han roto el silencio de la tarde.",
+    "entidades": [
+      { "ref": "farmer:1", "atencion": 0.92 }
+    ]
+  },
+  "agenda": [
+    { "hito": "paseo_playa:1200", "prosa": "pasear por la orilla frente a tu cabaña", "estado": "en_curso" }
+  ],
+  "episodios_diario": {
+    "ep-14": "Ana se acercó hasta la orilla con Tinta de calamar, uno de mis mayores aciertos."
+  },
+  "humor": {
+    "resumen": "agradecido y con ganas de escribir tras recibir Tinta de calamar",
+    "intensidad": 0.85,
+    "valencia": "positivo",
+    "origen_diario": ["ep-14"]
+  },
+  "relaciones": [
+    {
+      "con": "farmer:1",
+      "impresion": "Sabe escuchar en silencio junto al muelle y recuerda qué detalles aprecio.",
+      "ultima_vez": { "dia": 68, "hora": 1820 }
+    }
+  ],
+  "interlocutor": {
+    "ref": "farmer:1",
+    "texto": "Te he traído Tinta de calamar."
+  },
+  "caduca_en_ms": 8000
+}

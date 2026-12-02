@@ -799,3 +799,115 @@ class TestHumoLoopbackHttp:
         assert set(enum_episodios) == set(episodios_ctx or []) == ids_recuerdos
 
 
+
+
+def test_el_nombre_visible_no_decide_si_una_entidad_es_persona():
+    entidades = [
+        {"id": "obj:Town:2,3:22", "prosa": "Dandelion"},
+        {"id": "farmer:42", "prosa": "Dandelion"},
+    ]
+    prompt = ensamblar_prompt(VOZ_LEAH, {"hechos": {"entidades": entidades}})
+    assert "objeto: Dandelion (`obj:Town:2,3:22`)" in prompt.usuario
+    assert "granjero: Dandelion (`farmer:42`)" in prompt.usuario
+
+
+def test_la_talla_solo_admite_las_opciones_del_anfitrion():
+    pulso = json.loads((EJEMPLOS_VALIDOS / "pulso--hito.json").read_text())
+    assert "talla" not in estrechar_esquema(pulso)["properties"]
+    pulso["hechos"]["opciones_talla"] = ["ola", "pausar"]
+    esquema = estrechar_esquema(pulso)
+    respuesta = {"pensamiento": "Hoy la dejo reposar.", "epoca": pulso["epoca"],
+                 "basada_en": pulso["id"], "talla": "pausar"}
+    assert not validar_respuesta_estrechada(pulso, respuesta, esquema)
+    respuesta["talla"] = "arco"
+    assert validar_respuesta_estrechada(pulso, respuesta, esquema)
+
+
+def test_prompt_talla_incluye_pieza_atencion_humor_y_permite_pausar_en_ciclo():
+    base = _cargar_ejemplo("pulso--hito.json")
+    pulso_inicio = {
+        **base,
+        "id": 201,
+        "epoca": "ep-talla-ciclo",
+        "escena": "Estás junto al lago antes de volver a casa.",
+        "hechos": {
+            "energia": "alta",
+            "cerca": [],
+            "opciones_talla": ["ola", "hoja", "arco", "pausar"],
+        },
+        "huella": {
+            "desde_ultimo_pensamiento_min_juego": 45,
+            "prosa": "Has pasado largo rato mirando el ritmo del agua.",
+            "entidades": [{"ref": "agua:Mountain:lago", "atencion": 0.92}],
+        },
+        "humor": {
+            "resumen": "serena y receptiva a formas fluidas",
+            "intensidad": 0.72,
+            "origen_diario": ["ep-12"],
+        },
+    }
+    pulso_pausa = {
+        **base,
+        "id": 202,
+        "epoca": "ep-talla-ciclo",
+        "escena": "Vuelves cansada a tu casa frente a la mesa.",
+        "hechos": {
+            "energia": "baja",
+            "cerca": [],
+            "opciones_talla": ["ola", "pausar"],
+            "pieza_en_mesa": {"id": "talla-ep-4", "motivo": "ola", "etapa": "bloque"},
+        },
+        "huella": {
+            "desde_ultimo_pensamiento_min_juego": 90,
+            "prosa": "La tarde se te ha hecho cuesta arriba tras cargar madera.",
+            "entidades": [],
+        },
+        "humor": {
+            "resumen": "fatigada y con poca paciencia para cortes finos",
+            "intensidad": 0.65,
+            "origen_diario": ["ep-14"],
+        },
+    }
+
+    prompt_inicio = ensamblar_prompt(VOZ_LEAH, pulso_inicio)
+    prompt_pausa = ensamblar_prompt(VOZ_LEAH, pulso_pausa)
+    for prompt in (prompt_inicio, prompt_pausa):
+        assert "## Mesa de talla" in prompt.usuario
+        assert "## Huella de atención" in prompt.usuario
+        assert "## Humor vigente" in prompt.usuario
+        assert "opciones_talla" in prompt.usuario
+    assert "pieza_en_mesa" in prompt_pausa.usuario
+
+    prompts_vistos: list[str] = []
+
+    class ModeloTallaStub:
+        modelo = "fake-talla"
+        ultimo_uso = None
+
+        def generar(self, prompt: Any, esquema_pasado: dict[str, Any]) -> dict[str, Any]:
+            prompts_vistos.append(prompt.usuario)
+            if "pieza_en_mesa" in prompt.usuario:
+                return {
+                    "pensamiento": "Con este cansancio es mejor dejar reposar la ola hasta mañana.",
+                    "epoca": "ep-talla-ciclo",
+                    "basada_en": 202,
+                    "talla": "pausar",
+                }
+            return {
+                "pensamiento": "El movimiento del agua me pide probar una ola.",
+                "epoca": "ep-talla-ciclo",
+                "basada_en": 201,
+                "talla": "ola",
+            }
+
+    motor = MotorSimulado(epoca="ep-talla-ciclo")
+    motor.pulsos = [pulso_inicio, pulso_pausa]
+    with ClienteMotor(transport=httpx.MockTransport(motor.handler)) as cliente:
+        ciclo = CicloMente(cliente, ModeloTallaStub(), VOZ_LEAH)
+        resultados = ciclo.ejecutar_paso(espera_ms=0)
+
+    assert [r.estado for r in resultados] == ["aceptada", "aceptada"]
+    assert [r.get("talla") for r in motor.respuestas_recibidas] == ["ola", "pausar"]
+    assert len(prompts_vistos) == 2
+    assert validar_respuesta_estrechada(pulso_inicio, motor.respuestas_recibidas[0]) == []
+    assert validar_respuesta_estrechada(pulso_pausa, motor.respuestas_recibidas[1]) == []

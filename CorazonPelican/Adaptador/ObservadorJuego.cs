@@ -8,6 +8,7 @@ using StardewValley.Buildings;
 using StardewValley.Characters;
 using StardewValley.Objects;
 using StardewValley.TerrainFeatures;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Adaptador
 {
@@ -20,6 +21,49 @@ namespace CorazonPelican.Adaptador
     {
         public const int RadioObjetosCasillas = 32;
         public const int RadioTerrenoCasillas = 16;
+
+        private static readonly object SyncRegalos = new();
+        private static readonly Dictionary<(int Dia, string NpcName, long FarmerId), (string ObjetoId, string ObjetoNombre, string Gusto)> RegalosDelDia = new();
+
+        public static void RegistrarRegaloRecibido(
+            int dia,
+            string npcName,
+            long farmerId,
+            string? objetoId,
+            string? objetoNombre,
+            string? gusto)
+        {
+            if (string.IsNullOrWhiteSpace(npcName) || string.IsNullOrWhiteSpace(objetoNombre))
+            {
+                return;
+            }
+
+            var diaValido = Math.Max(1, dia);
+            var gustoNorm = GustosRegalo.Normalizar(gusto) ?? GustosRegalo.Neutral;
+            lock (SyncRegalos)
+            {
+                foreach (var vieja in System.Linq.Enumerable.ToList(RegalosDelDia.Keys))
+                {
+                    if (vieja.Dia != diaValido)
+                    {
+                        RegalosDelDia.Remove(vieja);
+                    }
+                }
+
+                RegalosDelDia[(diaValido, npcName.Trim(), farmerId)] = (
+                    objetoId?.Trim() ?? string.Empty,
+                    objetoNombre.Trim(),
+                    gustoNorm);
+            }
+        }
+
+        public static void LimpiarRegalosRegistrados()
+        {
+            lock (SyncRegalos)
+            {
+                RegalosDelDia.Clear();
+            }
+        }
 
         public Observacion Observar(NPC npc, GameLocation? ubicacion = null)
         {
@@ -93,7 +137,7 @@ namespace CorazonPelican.Adaptador
 
                 var pos = granjero.TilePoint;
                 var referencia = IdentidadesObservacion.Granjero(granjero.UniqueMultiplayerID);
-                var nombre = string.IsNullOrWhiteSpace(granjero.Name) ? "granjero" : granjero.Name;
+                var nombre = string.IsNullOrWhiteSpace(granjero.Name) ? TextosMotor.T("granjero") : granjero.Name;
                 int? corazones = string.IsNullOrEmpty(npc.Name) ? null : granjero.getFriendshipHeartLevelForNPC(npc.Name);
                 var visible = LineaVision.HayLineaVision(casillaNpc.X, casillaNpc.Y, pos.X, pos.Y, esOpaco);
                 var distancia = EntidadObservada.CalcularDistancia(casillaNpc.X, casillaNpc.Y, pos.X, pos.Y);
@@ -108,7 +152,8 @@ namespace CorazonPelican.Adaptador
                     new[] { "persona", "granjero" },
                     corazones,
                     visible,
-                    distancia));
+                    distancia,
+                    Oro: granjero.Money));
 
                 if (!string.IsNullOrEmpty(npc.Name)
                     && granjero.friendshipData.TryGetValue(npc.Name, out var amistad)
@@ -116,14 +161,36 @@ namespace CorazonPelican.Adaptador
                     && amistad.LastGiftDate is not null
                     && amistad.LastGiftDate.TotalDays == dia)
                 {
+                    string? objetoId = null;
+                    string? objetoNombre = null;
+                    string? gusto = null;
+                    lock (SyncRegalos)
+                    {
+                        if (RegalosDelDia.TryGetValue((Math.Max(1, dia), npc.Name, granjero.UniqueMultiplayerID), out var detalle))
+                        {
+                            objetoId = string.IsNullOrWhiteSpace(detalle.ObjetoId) ? null : detalle.ObjetoId;
+                            objetoNombre = detalle.ObjetoNombre;
+                            gusto = detalle.Gusto;
+                        }
+                    }
+
                     var refSuceso = IdentidadesObservacion.Suceso(
                         "regalo",
                         dia.ToString(CultureInfo.InvariantCulture),
                         granjero.UniqueMultiplayerID.ToString(CultureInfo.InvariantCulture),
                         amistad.GiftsToday.ToString(CultureInfo.InvariantCulture));
-                    var descripcion = $"regalo recibido de {nombre}";
+                    var descripcion = !string.IsNullOrWhiteSpace(objetoNombre)
+                        ? TextosMotor.F("regalo recibido de {0}: {1} ({2})", nombre, objetoNombre, GustosRegalo.AProsa(gusto))
+                        : TextosMotor.F("regalo recibido de {0}", nombre);
 
-                    sucesos.Add(new SucesoObservado(refSuceso, "regalo", descripcion, ActorRef: referencia));
+                    sucesos.Add(new SucesoObservado(
+                        refSuceso,
+                        "regalo",
+                        descripcion,
+                        ActorRef: referencia,
+                        ObjetoId: objetoId,
+                        ObjetoNombre: objetoNombre,
+                        Gusto: gusto));
                     entidades.Add(new EntidadObservada(
                         refSuceso,
                         CategoriaEntidad.Suceso,
@@ -131,7 +198,7 @@ namespace CorazonPelican.Adaptador
                         nombreUbicacion,
                         pos.X,
                         pos.Y,
-                        new[] { "regalo", "persona" },
+                        new[] { "regalo", "suceso", "persona" },
                         corazones,
                         visible,
                         distancia));
@@ -179,7 +246,7 @@ namespace CorazonPelican.Adaptador
                     entidades.Add(new EntidadObservada(
                         IdentidadesObservacion.Npc(personaje.Name),
                         CategoriaEntidad.Npc,
-                        string.IsNullOrWhiteSpace(nombreOtro) ? "habitante" : nombreOtro,
+                        string.IsNullOrWhiteSpace(nombreOtro) ? TextosMotor.T("habitante") : nombreOtro,
                         nombreUbicacion,
                         pos.X,
                         pos.Y,
@@ -366,7 +433,7 @@ namespace CorazonPelican.Adaptador
                 entidades.Add(new EntidadObservada(
                     IdentidadesObservacion.AguaZona(nombreUbicacion, "orilla"),
                     CategoriaEntidad.Terreno,
-                    "agua",
+                    TextosMotor.T("el agua"),
                     nombreUbicacion,
                     mejorX,
                     mejorY,
@@ -433,7 +500,7 @@ namespace CorazonPelican.Adaptador
                 entidades.Add(new EntidadObservada(
                     IdentidadesObservacion.TerrenoZona(nombreUbicacion, "arbol"),
                     CategoriaEntidad.Terreno,
-                    "árbol",
+                    TextosMotor.T("el árbol"),
                     nombreUbicacion,
                     arbolX,
                     arbolY,
@@ -447,7 +514,7 @@ namespace CorazonPelican.Adaptador
                 entidades.Add(new EntidadObservada(
                     IdentidadesObservacion.TerrenoZona(nombreUbicacion, "cultivo"),
                     CategoriaEntidad.Terreno,
-                    "cultivo",
+                    TextosMotor.T("el cultivo"),
                     nombreUbicacion,
                     cultivoX,
                     cultivoY,

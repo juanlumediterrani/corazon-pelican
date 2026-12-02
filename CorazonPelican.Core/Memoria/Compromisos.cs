@@ -5,6 +5,7 @@ using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Sensorio;
 using CorazonPelican.Core.Tiempo;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Memoria
 {
@@ -260,13 +261,13 @@ namespace CorazonPelican.Core.Memoria
 
             var dia = Math.Max(1, ahora.Dia);
             var hora = Math.Clamp(ahora.Hora, HoraJuego.InicioDia, HoraJuego.FinDia);
-            var resumenEp = $"Venció el plazo de tu compromiso con {compromiso.Destinatario} ({compromiso.Objeto}) sin poder cumplirlo.";
+            var resumenEp = TextosMotor.F("Venció el plazo de tu compromiso con {0} ({1}) sin poder cumplirlo.", compromiso.Destinatario, compromiso.Objeto);
             var entidades = string.IsNullOrWhiteSpace(compromiso.Destinatario)
                 ? null
                 : new[] { compromiso.Destinatario };
             var episodio = estado.AgregarEpisodio(dia, hora, resumenEp, 0.85, entidades);
             estado.AgregarRecuerdo(
-                $"Incumplí mi promesa ({compromiso.Objeto}) con {compromiso.Destinatario} y debería disculparme cuando le vea.",
+                TextosMotor.F("Incumplí mi promesa ({0}) con {1} y debería disculparme cuando le vea.", compromiso.Objeto, compromiso.Destinatario),
                 0.85,
                 new[] { episodio.Id });
             return true;

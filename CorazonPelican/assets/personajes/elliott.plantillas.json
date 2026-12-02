@@ -1,0 +1,363 @@
+{
+  "estaciones": {
+    "primavera": "primavera",
+    "verano": "verano",
+    "otono": "otoño",
+    "invierno": "invierno"
+  },
+  "franjas_horarias": {
+    "madrugada": [
+      "Aún queda quietud de madrugada sobre la jornada de {estacion}.",
+      "Empieza a despuntar el alba en este día de {estacion}.",
+      "La madrugada de {estacion} sostiene todavía un silencio casi intacto."
+    ],
+    "manana": [
+      "Es por la mañana en {estacion}.",
+      "Corre la mañana clara de {estacion}.",
+      "Tienes por delante una mañana serena de {estacion}."
+    ],
+    "mediodia": [
+      "Es mediodía en {estacion}.",
+      "El sol de {estacion} alcanza lo alto de la jornada.",
+      "Llega el mediodía a mitad de este día de {estacion}."
+    ],
+    "tarde": [
+      "Avanza la tarde en pleno {estacion}.",
+      "Es media tarde de {estacion}.",
+      "Transcurre con calma la tarde de {estacion}."
+    ],
+    "atardecer": [
+      "Cae la última luz de la tarde en {estacion}.",
+      "Se acerca el atardecer de {estacion}.",
+      "El final de la tarde de {estacion} tiñe el horizonte."
+    ],
+    "noche": [
+      "Ha caído la noche sobre esta jornada de {estacion}.",
+      "Es ya de noche en {estacion}.",
+      "La noche de {estacion} envuelve el entorno en calma."
+    ]
+  },
+  "climas": {
+    "soleado": [
+      "El cielo despejado acompaña sin prisa.",
+      "El aire llega claro y abierto.",
+      "La jornada se sostiene bajo un cielo limpio."
+    ],
+    "despejado": [
+      "No hay nubes que velen el horizonte.",
+      "El ambiente permanece claro y sereno.",
+      "El aire limpio deja oír hasta los pasos lejanos."
+    ],
+    "lluvia": [
+      "Cae una lluvia constante que marca su propio compás.",
+      "El rumor de la lluvia golpea con cadencia uniforme.",
+      "La lluvia envuelve el aire con un murmullo persistente."
+    ],
+    "tormenta": [
+      "La tormenta sacude el aire con ráfagas hondas.",
+      "Retumban truenos largos sobre la lluvia intensa.",
+      "El cielo cerrado descarga con ímpetu."
+    ],
+    "viento": [
+      "Sopla el viento de {estacion} trayendo ráfagas salobres y limpias.",
+      "El viento de {estacion} recorre el aire en rachas seguidas.",
+      "Notas correr un viento vivo de {estacion}."
+    ],
+    "nieve": [
+      "Cae nieve lenta, volviendo más pausado cada sonido.",
+      "La nevada aquieta los contornos alrededor.",
+      "Descienden copos de nieve en el aire frío."
+    ],
+    "por_defecto": [
+      "El tiempo se mantiene apacible.",
+      "El ambiente sigue sin sobresaltos.",
+      "La jornada avanza con serenidad."
+    ]
+  },
+  "luz": {
+    "clara": [
+      "Hay buena luz para leer, escribir y distinguir cada matiz.",
+      "La claridad entra nítida y deja ver cada detalle sin esfuerzo.",
+      "La luz alcanza con soltura los relieves y las páginas."
+    ],
+    "penumbra": [
+      "La media luz alarga los contornos y invita a bajar la voz.",
+      "Queda una penumbra amable que suaviza las aristas.",
+      "La luz menguante obliga a afinar la vista y el oído."
+    ],
+    "oscura": [
+      "Apenas queda claridad para distinguir más que siluetas.",
+      "La oscuridad apaga los matices y deja solo bultos quietos.",
+      "A esta hora ya no hay luz bastante para leer sin lámpara."
+    ]
+  },
+  "lugar": {
+    "actual": [
+      "Estás en {lugar}.",
+      "Te encuentras en {lugar}.",
+      "Permaneces ahora en {lugar}."
+    ],
+    "sin_lugar": []
+  },
+  "energia": {
+    "alta": [],
+    "media": [],
+    "baja": [
+      "Notas el cansancio en la vista después de tantas horas.",
+      "El cuerpo pide una pausa tras la jornada.",
+      "Sientes cierto peso en los hombros y en el pulso."
+    ]
+  },
+  "obra_en_curso": [
+    "Llevas en mente {obra}.",
+    "Sigues puliendo el ritmo de {obra}.",
+    "Tienes presente {obra}, todavía abierta en tu mesa."
+  ],
+  "intencion_activa": [
+    "Mantienes el propósito de {intencion}.",
+    "Sigues ocupado con la idea de {intencion}.",
+    "Tu intención ahora es {intencion}."
+  ],
+  "entidades": {
+    "granjero": {
+      "foco": [
+        "Tienes delante a {nombre}, {cercania} ({rumbo}); es {relacion}.",
+        "Tu atención se detiene en {nombre}, que está {cercania}, {rumbo}.",
+        "Miras con cortesía a {nombre} ({rumbo}); al ser {relacion}, adviertes enseguida su gesto.",
+        "Reparas con claridad en {nombre}, {cercania} y {rumbo}."
+      ],
+      "mencion": [
+        "Notas a {nombre} {rumbo}, {cercania}.",
+        "Distingues a {nombre} {rumbo} sin perder el hilo de lo que pensabas.",
+        "Sabes que {nombre} anda {cercania}, {rumbo}."
+      ],
+      "periferia": {
+        "referencia": "alguien",
+        "variantes": [
+          "De soslayo adviertes a {referencia} moviéndose {rumbo}.",
+          "A lo lejos, {rumbo}, se recorta {referencia} sin distinguir quién es.",
+          "Percibes la silueta lejana de {referencia} {rumbo}."
+        ]
+      }
+    },
+    "npc": {
+      "foco": [
+        "Observas con nitidez a {nombre}, {cercania} ({rumbo}).",
+        "Tu atención recae en {nombre}, {cercania}, {rumbo}.",
+        "Tienes a la vista a {nombre} ({rumbo}), {cercania}; es {relacion}.",
+        "Te fijas con calma en {nombre}, {cercania} y {rumbo}."
+      ],
+      "mencion": [
+        "Ves pasar o detenerse a {nombre} {rumbo}.",
+        "Distingues a {nombre} {rumbo}, {cercania}.",
+        "Adviertes la cercanía de {nombre} {rumbo}."
+      ],
+      "periferia": {
+        "referencia": "alguien",
+        "variantes": [
+          "En el margen de tu vista pasa {referencia} {rumbo}.",
+          "Apenas distingues a {referencia} {rumbo}, demasiado lejos.",
+          "Notas un paso de {referencia} {rumbo} sin apartar del todo tu atención."
+        ]
+      }
+    },
+    "animal": {
+      "foco": [
+        "Sigues con la mirada a {nombre}, {cercania} ({rumbo}).",
+        "Observas con curiosidad el movimiento de {nombre}, {cercania} y {rumbo}.",
+        "Tu vista se posa en {nombre} ({rumbo}), {cercania}.",
+        "Reparas en {nombre}, {cercania} ({rumbo}), animando la escena."
+      ],
+      "mencion": [
+        "Notas {nombre} {rumbo}, {cercania}.",
+        "Reparas un instante en {nombre} {rumbo}.",
+        "Adviertes {nombre} {rumbo}, {cercania}."
+      ],
+      "periferia": {
+        "referencia": "un animal",
+        "variantes": [
+          "Oyes un roce breve: parece {referencia} moviéndose {rumbo}.",
+          "Al borde de tu mirada cruza {referencia} {rumbo}.",
+          "Notas el paso ligero de {referencia} {rumbo}."
+        ]
+      }
+    },
+    "objeto": {
+      "foco": [
+        "Reparas en {nombre} ({rumbo}), {cercania}, con su presencia serena.",
+        "Tu atención se detiene en {nombre}, {cercania} y {rumbo}.",
+        "Observas de cerca {nombre} ({rumbo}), imaginando qué historia guarda.",
+        "Tienes presente {nombre}, {cercania} ({rumbo}), en primer plano."
+      ],
+      "mencion": [
+        "Queda a la vista {nombre} ({rumbo}).",
+        "Adviertes {nombre}, {cercania}.",
+        "Reparas de paso en {nombre} ({rumbo})."
+      ],
+      "periferia": {
+        "referencia": "un objeto",
+        "variantes": [
+          "Queda fuera de foco {referencia} {rumbo}.",
+          "Apenas reparas en {referencia} {rumbo}, al margen de tu vista.",
+          "Distingues sin detalle {referencia} {rumbo}."
+        ]
+      }
+    },
+    "terreno": {
+      "foco": [
+        "Contemplas {nombre} ({rumbo}); su vaivén y su luz ordenan todo el paisaje.",
+        "Fijas la mirada en {nombre}, {cercania} y {rumbo}, midiendo su cadencia.",
+        "Tu vista vuelve hacia {nombre} ({rumbo}), {cercania}, buscando la palabra exacta.",
+        "Observas con calma {nombre} ({rumbo}), {cercania}, mientras la luz cambia sobre la superficie."
+      ],
+      "mencion": [
+        "Se extiende {nombre} {rumbo}.",
+        "Adviertes {nombre} {rumbo} acompañando el fondo.",
+        "Tienes {nombre} {cercania}, sin detenerte aún."
+      ],
+      "periferia": {
+        "referencia": "un tramo del entorno",
+        "variantes": [
+          "A lo lejos, {rumbo}, queda {referencia} en calma.",
+          "Al borde de la escena se insinúa {referencia} {rumbo}.",
+          "Apenas reparas en {referencia} {rumbo}."
+        ]
+      }
+    },
+    "suceso": {
+      "foco": [
+        "Tienes muy presente lo que acaba de ocurrir: {nombre} ({rumbo}), {cercania}.",
+        "Tu atención se vuelve hacia {nombre}, {cercania} ({rumbo}).",
+        "Sigues meditando sobre {nombre}, ocurrido {cercania} y {rumbo}.",
+        "No dejas pasar por alto {nombre} ({rumbo}), {cercania}."
+      ],
+      "mencion": [
+        "Acabas de notar {nombre} {rumbo}.",
+        "Tienes presente {nombre}, {cercania}.",
+        "Adviertes de paso {nombre} {rumbo}."
+      ],
+      "periferia": {
+        "referencia": "algo reciente",
+        "variantes": [
+          "Percibes {referencia} {rumbo}, sin detenerte del todo.",
+          "Al margen de lo que haces notas {referencia} {rumbo}.",
+          "Llega un eco breve de {referencia} {rumbo}."
+        ]
+      }
+    }
+  },
+  "acciones": {
+    "ir_a": [
+      "Echas a andar con paso pausado hacia {lugar}.",
+      "Tomas el camino en dirección a {lugar}.",
+      "Te encaminas despacio hacia {lugar}."
+    ],
+    "sentarse": [
+      "Te sientas en {lugar} para ordenar tus ideas.",
+      "Tomas asiento un momento en {lugar}.",
+      "Te acomodas con calma en {lugar}."
+    ],
+    "mirar": [
+      "Detienes la mirada sobre {objetivo}.",
+      "Fijas un instante la atención en {objetivo}.",
+      "Contemplas brevemente {objetivo}."
+    ],
+    "levantar_la_vista": [
+      "Levantas la vista de tus pensamientos.",
+      "Apartas los ojos de la página y miras alrededor.",
+      "Alzas la cabeza para atender al entorno."
+    ],
+    "dibujar": [
+      "Trazas unas notas rápidas sobre {obra}.",
+      "Anotas unos bosquejos al margen de {obra}.",
+      "Repasas el perfil de {obra}."
+    ],
+    "guardar_cuaderno": [
+      "Cierras con cuidado tu cuaderno de notas.",
+      "Recoges el cuaderno dejando señalada la página.",
+      "Guardas el cuaderno antes de cambiar de rumbo."
+    ],
+    "gesto": [
+      "Dejas ver un gesto cortés de {tipo}.",
+      "Respondes con una señal medida de {tipo}.",
+      "Expresas con claridad un gesto de {tipo}."
+    ],
+    "murmurar": [
+      "Ensayas en voz muy baja: «{texto}».",
+      "Murmuras para comprobar el ritmo: «{texto}».",
+      "Dices casi para ti: «{texto}»."
+    ],
+    "esperar": [
+      "Aguardas unos {duracion} minutos escuchando el ritmo del lugar.",
+      "Esperas alrededor de {duracion} minutos sin apresurarte.",
+      "Dejas correr {duracion} minutos mientras aclaras una frase."
+    ],
+    "volver_a_rutina": [
+      "Retomas el curso ordinario de tu jornada.",
+      "Vuelves a tu horario habitual.",
+      "Dejas atrás la pausa y sigues tu rutina."
+    ],
+    "acercarse_a": [
+      "Cruzas con cortesía hacia {objetivo} para saludar.",
+      "Te acercas a {objetivo} con ganas de conversar.",
+      "Das unos pasos hasta {objetivo} para intercambiar unas palabras."
+    ]
+  },
+  "percepcion_bufer": {
+    "granjero": [
+      "Reparas en que {nombre} anda cerca.",
+      "Notas la presencia de {nombre}."
+    ],
+    "granjero_llega": [
+      "Adviertes la llegada de {nombre}.",
+      "Alzas la vista: {nombre} acaba de llegar.",
+      "Ves aparecer a {nombre}."
+    ],
+    "granjero_se_va": [
+      "Ves marcharse a {nombre}.",
+      "{nombre} se despide del lugar y vuelve el silencio."
+    ],
+    "npc": [
+      "Distingues a {nombre} por allí.",
+      "Adviertes que {nombre} está a la vista."
+    ],
+    "animal": [
+      "Sigues un momento el movimiento de {nombre}.",
+      "Te fijas en {nombre} al pasar."
+    ],
+    "objeto": [
+      "Te detienes en el detalle de {nombre}.",
+      "Reparas un instante en {nombre}."
+    ],
+    "terreno": [
+      "Contemplas {nombre} en silencio.",
+      "Observas la cadencia de {nombre}."
+    ],
+    "suceso": [
+      "Anotas mentalmente lo ocurrido: {nombre}.",
+      "Tomas nota de {nombre}."
+    ]
+  },
+  "huella": {
+    "una_entidad": [
+      "Durante {tiempo} te has detenido ante todo en {primera}.",
+      "A lo largo de {tiempo}, tus pensamientos han vuelto una y otra vez hacia {primera}.",
+      "Al cabo de {tiempo}, lo que más ha retenido tu atención es {primera}."
+    ],
+    "varias_entidades": [
+      "Durante {tiempo} te has fijado sobre todo en {primera} y también en {segunda}.",
+      "En este tramo de {tiempo}, tu atención ha alternado entre {primera} y {segunda}.",
+      "Al cabo de {tiempo}, recuerdas haber atendido primero a {primera} y luego a {segunda}."
+    ],
+    "sin_entidades": [
+      "Ha pasado {tiempo} en quietud, sin que nada externo reclamara tu atención.",
+      "Durante {tiempo} has dejado correr los minutos en silencio.",
+      "A lo largo de {tiempo}, nada en particular te ha distraído de tus ideas."
+    ]
+  },
+  "reflejo_dialogo": [
+    "Un momento... estaba buscando la palabra exacta.",
+    "Ah, disculpa, dime... acababa de ordenar una frase.",
+    "Pasa, por favor, dame un segundo para cerrar este pensamiento."
+  ]
+}

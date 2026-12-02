@@ -14,6 +14,7 @@ using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.Network.NetEvents;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Modules
 {
@@ -243,11 +244,11 @@ namespace CorazonPelican.Modules
             var plazoPropuestoTexto = FormatearTiempo(vista.Carta.PlazoPropuesto);
             var plazoOriginalTexto = FormatearTiempo(vista.Carta.PlazoVigente);
             var objeto = string.IsNullOrWhiteSpace(compromiso.Objeto) ? "lo prometido" : compromiso.Objeto;
-            var pregunta = $"{vista.Carta.RemitenteNombre} pide aplazar «{objeto}» del {plazoOriginalTexto} al {plazoPropuestoTexto}.";
+            var pregunta = TextosMotor.F("{0} pide aplazar «{1}» del {2} al {3}.", vista.Carta.RemitenteNombre, objeto, plazoOriginalTexto, plazoPropuestoTexto);
             var respuestas = new[]
             {
-                new Response("aceptar", $"Aceptar prórroga ({plazoPropuestoTexto})"),
-                new Response("rechazar", $"Mantener plazo original ({plazoOriginalTexto})"),
+                new Response("aceptar", TextosMotor.F("Aceptar prórroga ({0})", plazoPropuestoTexto)),
+                new Response("rechazar", TextosMotor.F("Mantener plazo original ({0})", plazoOriginalTexto)),
             };
 
             var npc = Game1.getCharacterFromName(perfil.Npc);
@@ -317,9 +318,9 @@ namespace CorazonPelican.Modules
                     {
                         CartaId = abrir.CartaId,
                         NpcName = perfil.Npc,
-                        Pregunta = $"{vista.Carta.RemitenteNombre} pide aplazar «{objeto}» del {plazoOriginalTexto} al {plazoPropuestoTexto}.",
-                        TextoAceptar = $"Aceptar prórroga ({plazoPropuestoTexto})",
-                        TextoRechazar = $"Mantener plazo original ({plazoOriginalTexto})",
+                        Pregunta = TextosMotor.F("{0} pide aplazar «{1}» del {2} al {3}.", vista.Carta.RemitenteNombre, objeto, plazoOriginalTexto, plazoPropuestoTexto),
+                        TextoAceptar = TextosMotor.F("Aceptar prórroga ({0})", plazoPropuestoTexto),
+                        TextoRechazar = TextosMotor.F("Mantener plazo original ({0})", plazoOriginalTexto),
                     },
                     ProtocoloMultijugador.MsgProrrogaMostrarPregunta,
                     new[] { this.context.Manifest.UniqueID },

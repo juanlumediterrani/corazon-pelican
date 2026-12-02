@@ -1,0 +1,25 @@
+{
+  "pensamiento": "Ana ha recordado mi gusto por la Tinta de calamar; merece un agradecimiento sincero y guardar esa impresión.",
+  "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
+  "basada_en": 1120,
+  "actos": [
+    {
+      "acto": "acepta_regalo",
+      "objeto": "Tinta de calamar",
+      "gusto": "encanta"
+    }
+  ],
+  "frase": "Tinta de calamar... no podías haber traído un detalle mejor para mi escritorio, Ana.",
+  "humor": {
+    "resumen": "ilusionado con retomar el manuscrito tras el detalle de Ana",
+    "intensidad": 0.85,
+    "valencia": "positivo",
+    "origen_diario": ["ep-14"],
+    "significativa": true
+  },
+  "relacion": {
+    "con": "farmer:1",
+    "impresion": "Atenta con mi oficio: me trajo Tinta de calamar a la playa.",
+    "origen_diario": ["ep-14"]
+  }
+}

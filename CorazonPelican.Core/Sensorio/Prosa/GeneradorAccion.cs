@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Perfil;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Sensorio.Prosa
 {
@@ -34,7 +35,7 @@ namespace CorazonPelican.Core.Sensorio.Prosa
             var objetivo = paso.Objetivo is not null && nombresEntidades is not null && nombresEntidades.TryGetValue(paso.Objetivo, out var nombre)
                 ? nombre
                 : paso.Objetivo ?? "";
-            var obra = paso.Obra == "nueva" ? "una obra nueva" : (paso.Obra ?? "el cuaderno");
+            var obra = paso.Obra == "nueva" ? TextosMotor.T("una obra nueva") : (paso.Obra ?? TextosMotor.T("el cuaderno"));
             var tipo = paso.Tipo ?? "";
             var texto = paso.Texto ?? "";
             var duracion = (paso.DuracionMin ?? 10).ToString();
@@ -158,23 +159,23 @@ namespace CorazonPelican.Core.Sensorio.Prosa
 
             if (minutos == 1)
             {
-                return "un minuto";
+                return TextosMotor.T("un minuto");
             }
 
             if (minutos < 60)
             {
-                return $"{minutos} minutos";
+                return TextosMotor.F("{0} minutos", minutos);
             }
 
             var horas = minutos / 60;
             var resto = minutos % 60;
-            var textoHoras = horas == 1 ? "una hora" : $"{horas} horas";
+            var textoHoras = horas == 1 ? TextosMotor.T("una hora") : TextosMotor.F("{0} horas", horas);
             return resto switch
             {
                 0 => textoHoras,
-                30 => $"{textoHoras} y media",
-                1 => $"{textoHoras} y un minuto",
-                _ => $"{textoHoras} y {resto} minutos",
+                30 => TextosMotor.F("{0} y media", textoHoras),
+                1 => TextosMotor.F("{0} y un minuto", textoHoras),
+                _ => TextosMotor.F("{0} y {1} minutos", textoHoras, resto),
             };
         }
     }

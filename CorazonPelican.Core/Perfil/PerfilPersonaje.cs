@@ -23,12 +23,15 @@ namespace CorazonPelican.Core.Perfil
         [DataMember(Name = "voz")] public string Voz { get; set; } = "";
         [DataMember(Name = "rubrica_caracter", EmitDefaultValue = false)] public string? RubricaCaracter { get; set; }
         [DataMember(Name = "acciones")] public List<string> Acciones { get; set; } = new();
+        [DataMember(Name = "mesa_talla", EmitDefaultValue = false)] public string? MesaTalla { get; set; }
+        [DataMember(Name = "frames_talla", EmitDefaultValue = false)] public List<int>? FramesTalla { get; set; }
         [DataMember(Name = "formatos_obra")] public List<string> FormatosObra { get; set; } = new();
         [DataMember(Name = "rutina")] public Rutina Rutina { get; set; } = new();
         [DataMember(Name = "humor", EmitDefaultValue = false)] public ConfigHumor? Humor { get; set; }
         [DataMember(Name = "atencion", EmitDefaultValue = false)] public ConfigAtencion? Atencion { get; set; }
         [DataMember(Name = "reflejos", EmitDefaultValue = false)] public List<ReglaReflejo>? Reflejos { get; set; }
         [DataMember(Name = "iniciativa_social", EmitDefaultValue = false)] public ConfigIniciativaSocial? IniciativaSocial { get; set; }
+        [DataMember(Name = "catalogo_hitos", EmitDefaultValue = false)] public List<CatalogoHito>? CatalogoHitos { get; set; }
 
         /// <summary>Devuelve los parámetros de iniciativa social del perfil o sus valores calibrados por defecto (CP-613).</summary>
         public ConfigIniciativaSocial ObtenerConfigIniciativaSocial() => this.IniciativaSocial ?? new ConfigIniciativaSocial();
@@ -267,5 +270,32 @@ namespace CorazonPelican.Core.Perfil
         [DataMember(Name = "hasta_corazones", EmitDefaultValue = false)] public int? HastaCorazones { get; set; }
         [DataMember(Name = "requiere_ensenar", EmitDefaultValue = false)] public bool? RequiereEnsenar { get; set; }
         [DataMember(Name = "actividad_continua", EmitDefaultValue = false)] public string? ActividadContinua { get; set; }
+        [DataMember(Name = "valencia_humor", EmitDefaultValue = false)] public string? ValenciaHumor { get; set; }
+    }
+
+    /// <summary>Hito opcional elegible del catálogo del personaje (GSS §14, CP-910).</summary>
+    [DataContract]
+    public sealed class CatalogoHito
+    {
+        [DataMember(Name = "id")] public string Id { get; set; } = "";
+        [DataMember(Name = "titulo")] public string Titulo { get; set; } = "";
+        [DataMember(Name = "lugar_lexico")] public string LugarLexico { get; set; } = "";
+        [DataMember(Name = "actividad")] public string Actividad { get; set; } = "esperar";
+        [DataMember(Name = "estaciones", EmitDefaultValue = false)] public List<string>? Estaciones { get; set; }
+        [DataMember(Name = "climas", EmitDefaultValue = false)] public List<string>? Climas { get; set; }
+        [DataMember(Name = "desde_hora", EmitDefaultValue = false)] public int? DesdeHora { get; set; }
+        [DataMember(Name = "hasta_hora", EmitDefaultValue = false)] public int? HastaHora { get; set; }
+        [DataMember(Name = "min_corazones", EmitDefaultValue = false)] public int? MinCorazones { get; set; }
+        [DataMember(Name = "peso", EmitDefaultValue = false)] public double? Peso { get; set; }
+        [DataMember(Name = "variaciones", EmitDefaultValue = false)] public List<VariacionHito>? Variaciones { get; set; }
+    }
+
+    /// <summary>Variación compatible para un hito existente o del catálogo (CP-910).</summary>
+    [DataContract]
+    public sealed class VariacionHito
+    {
+        [DataMember(Name = "lugar_lexico", EmitDefaultValue = false)] public string? LugarLexico { get; set; }
+        [DataMember(Name = "desplazamiento_min", EmitDefaultValue = false)] public int? DesplazamientoMin { get; set; }
+        [DataMember(Name = "actividad", EmitDefaultValue = false)] public string? Actividad { get; set; }
     }
 }

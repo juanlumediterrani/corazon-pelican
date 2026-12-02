@@ -1,0 +1,18 @@
+{
+  "pensamiento": "Esta cadencia del mar pide unos versos cortos antes de que cambie la marea.",
+  "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
+  "basada_en": 1080,
+  "obra": {
+    "formato": "poema",
+    "decision": {
+      "titulo": "Marea en el muelle",
+      "tema": "el golpe lento de la marea sobre los pilotes del muelle",
+      "composicion": "dos estrofas breves con ritmo descendente",
+      "paleta": "salitre, madera húmeda y azul nocturno",
+      "nota": "cerrado con economía tras ajustar el verso final"
+    },
+    "texto": "Sobre los pilotes viejos\nrespira despacio el mar;\nguarda la sal en su pulso\nlo que el viento no dirá.",
+    "estado": "terminada",
+    "intentos": 1
+  }
+}

@@ -22,26 +22,28 @@ v1:     F0 ──► F1 Sensorio ──► F2 Pulsión+mente ──► F3 Cuerpo
          └──► S Spikes ── CP-011/012 (horario, anim.) ┘            │
                        ── CP-010/014 (conversación, texto libre) ──┘
 
-Fase 2 (dormida · P-13):
-        tras CP-508 ──► F4 Obras: CP-410 Elliott (texto) ──► CP-013/015/401–406 taller y cuadros (Leah)
+Escultura de mesa (ADR-0007): CP-411 en curso ──► CP-412 modelo por pasadas (dormida)
+
+Fase 2 (en marcha · P-13):
+        tras CP-508 ──► F4 Obras: CP-410 Elliott (texto) ✓ ──► CP-013/015/401–406 taller y cuadros (Leah · dormida)
 ```
 
 Los spikes sin juego (CP-012, CP-014) pueden ejecutarse sin abrir el juego. Para leer datos
-del juego (horarios, animaciones) está [`tools/xnbdump`](../tools/xnbdump/). La generación de obras
+del juego (horarios, animaciones) está [`tools/xnbdump`](../tools/xnbdump/). Salvo la escultura de mesa de CP-411, la generación de obras
 (F4 y sus spikes CP-013/CP-015) queda pospuesta a Fase 2 empezando por Elliott en texto (`CP-410`,
 acuerdo [`P-13`](../docs/decisiones.md)).
 
 ## Tareas listas
 
-Estas dos fichas están pendientes y tienen todas sus dependencias hechas.
+No quedan tareas de v1 pendientes sin juego vivo; todas las decisiones abiertas de [`docs/decisiones.md`](../docs/decisiones.md) han quedado cerradas (`CP-902`) y el Project Brain (`CP-906`) está completado.
 
 | Prioridad | Tareas por hito e identificador |
 |---|---|
-| P1 | — (CP-606 en curso a falta de prueba en vivo 🎮) |
-| P2 | CP-305 aceptación de fase 3 🎮 · CP-504 opciones del jugador · CP-507 recuerdos y voz en diálogo 🎮 · CP-906 Brain y conexión MCP Pelican |
-| P3 | CP-603 sesión de encuentro · Pelican, humano y granjero de Voyager con Leah 🎮 |
+| P1 | — (`CP-606` en curso a falta de prueba multijugador en vivo 🎮) |
+| P2 | — (`CP-411` escultura en mesa en curso a falta del punto 6 en slot DEV 🎮; `CP-208` corrida 12 h en Pelican 🎮; `CP-504`/`CP-014` teclado/IME físico en vivo 🎮; `CP-507` latencia en vanilla con proveedor real 🎮) |
+| P3 | `CP-603` sesión de encuentro · Pelican, humano y granjero de Voyager con Leah 🎮 |
 
-CP-014 y CP-101 están en curso. Todas las decisiones abiertas de [`docs/decisiones.md`](../docs/decisiones.md) han quedado cerradas (`CP-902`).
+En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda completada como primera entrega y `CP-412` (modelo de talla por pasadas) depende de cerrar `CP-411`.
 
 ## Tareas
 
@@ -92,13 +94,16 @@ CP-014 y CP-101 están en curso. Todas las decisiones abiertas de [`docs/decisio
 | [CP-304](tareas/CP-304-reflejos.md) | Reflejos del perfil en menos de 100 ms | F3 | P2 | CP-302 | hecha |
 | [CP-305](tareas/CP-305-aceptacion-cuerpo.md) | Aceptación de fase 3 · intenciones cumplidas y rechazadas en vivo 🎮 | F3 | P2 | CP-303, CP-304, CP-306, CP-208 | hecha |
 | [CP-306](tareas/CP-306-control-rutina.md) | El personaje controla su rutina · agenda del día, reequilibrio en cascada y cambios de hitos | F3 | P2 | CP-011, CP-212, CP-301, CP-303 | hecha |
-| [CP-401](tareas/CP-401-taller.md) | Taller · generador enchufable y script de asset de la prosa a la PNG | F4 | P2 | CP-013, CP-002 | dormida |
-| [CP-402](tareas/CP-402-decision-autocritica.md) | Decisión de obra y autocrítica de la mente | F4 | P2 | CP-401, CP-204 | dormida |
-| [CP-403](tareas/CP-403-obras-y-portafolio.md) | ObrasModule · portafolio persistido y obras colocables como muebles | F4 | P2 | CP-015, CP-107, CP-401 | dormida |
+| [CP-401](tareas/CP-401-taller.md) | Taller · generador enchufable y script de asset de la prosa a la PNG | F4 | P2 | CP-013, CP-002 | hecha |
+| [CP-402](tareas/CP-402-decision-autocritica.md) | Decisión de obra y autocrítica de la mente | F4 | P2 | CP-401, CP-204 | hecha |
+| [CP-403](tareas/CP-403-obras-y-portafolio.md) | ObrasModule · portafolio persistido y obras colocables como muebles | F4 | P2 | CP-015, CP-107, CP-401 | en-curso |
 | [CP-404](tareas/CP-404-obras-multijugador.md) | Sincronización de obras a clientes multijugador 🎮 | F4 | P3 | CP-403 | dormida |
-| [CP-405](tareas/CP-405-desinstalacion.md) | cp_preparar_desinstalacion · exportar obras y sustituirlas por cuadros vanilla | F4 | P3 | CP-403 | dormida |
+| [CP-405](tareas/CP-405-desinstalacion.md) | cp_preparar_desinstalacion · exportar obras y sustituirlas por cuadros vanilla | F4 | P3 | CP-403 | en-curso |
 | [CP-406](tareas/CP-406-aceptacion-obras.md) | Aceptación de fase 4 · una obra nacida de la escena, colgada y vista en un cliente 🎮 | F4 | P2 | CP-402, CP-404, CP-305 | dormida |
-| [CP-410](tareas/CP-410-obras-texto-elliott.md) | Segundo personaje y obras en texto · Elliott como primera entrega de Fase 2 | F4 | P2 | CP-508 | dormida |
+| [CP-410](tareas/CP-410-obras-texto-elliott.md) | Segundo personaje y obras en texto · Elliott como primera entrega de Fase 2 | F4 | P2 | CP-508 | hecha |
+| [CP-411](tareas/CP-411-escultura-mesa.md) | Escultura de Leah en su mesa con continuidad entre días | F4 | P2 | CP-107, CP-302 | en-curso |
+| [CP-412](tareas/CP-412-escultura-modelo.md) | Ensayar un modelo propio de talla por pasadas | F4 | P3 | CP-411 | dormida |
+| [CP-413](tareas/CP-413-regalos-humor-impresion-relacion.md) | Articulación completa de regalos, humor e impresión relacional entre cuerpo, mente y partida | F5 | P1 | CP-210, CP-501, CP-503, CP-504, CP-612, CP-613 | hecha |
 | [CP-501](tareas/CP-501-actos-validador.md) | Actos de habla y validador «todos válidos o ninguno» | F5 | P1 | CP-107, CP-301 | hecha |
 | [CP-502](tareas/CP-502-compromisos.md) | Compromisos con plazo cuya saliencia sube hasta provocar una pulsión | F5 | P1 | CP-501, CP-201, CP-202 | hecha |
 | [CP-503](tareas/CP-503-dialogo-intercepcion.md) | DialogoModule · reflejo inmediato, respuesta pensada y caída a vanilla 🎮 | F5 | P1 | CP-010, CP-501, CP-304 | hecha |
@@ -126,9 +131,9 @@ CP-014 y CP-101 están en curso. Todas las decisiones abiertas de [`docs/decisio
 | [CP-903](tareas/CP-903-estado-y-ruta-del-proyecto.md) | Actualizar el estado del proyecto y la ruta de tareas listas | D | P2 | CP-901 | hecha |
 | [CP-904](tareas/CP-904-vida-propia-del-habitante.md) | Revisar el diseño y las aceptaciones desde la vida propia del habitante | D | P1 | — | hecha |
 | [CP-905](tareas/CP-905-revision-argon.md) | Registrar la revisión de Argón y la prueba de continuidad entre días | D | P1 | — | hecha |
-| [CP-906](tareas/CP-906-evolucion-brain-agentes-y-conexion-mcp-pelican.md) | Evolucionar documentación a Project Brain (estándar Niu D'Ocells) y conectar contratos con MCP Pelican | D | P2 | CP-901 | pendiente |
-| [CP-910](tareas/CP-910-catalogo-hitos.md) | Catálogo de hitos elegibles y variaciones de los existentes | Futuro | profunda | CP-306, CP-208 | dormida |
-| [CP-911](tareas/CP-911-intenciones-arnes-voyager.md) | Intenciones propias potenciadas con un ejecutor al estilo del arnés de Stardew Voyager | Futuro | profunda | CP-302, CP-306 | dormida |
+| [CP-906](tareas/CP-906-evolucion-brain-agentes-y-conexion-mcp-pelican.md) | Evolucionar documentación a Project Brain (estándar Niu D'Ocells) y conectar contratos con MCP Pelican | D | P2 | CP-901 | hecha |
+| [CP-910](tareas/CP-910-catalogo-hitos.md) | Catálogo de hitos elegibles y variaciones de los existentes | Futuro | profunda | CP-306, CP-208 | hecha |
+| [CP-911](tareas/CP-911-intenciones-arnes-voyager.md) | Intenciones propias potenciadas con un ejecutor al estilo del arnés de Stardew Voyager | Futuro | profunda | CP-302, CP-306 | hecha |
 
 ## Trazabilidad de reglas (GSS §13)
 
@@ -145,7 +150,7 @@ Ninguna regla está vigente hasta que su guarda exista (moratoria de prosa).
 | R-07 | `ActosAntesDeFraseTests` | CP-501 |
 | R-08 | `ActoRegalaTests` | CP-501 |
 | R-09 | `CompromisoSalienciaTests`, `ProrrogaCompromisoTests` | CP-502, CP-509 |
-| R-10 | `MemoriaConPartidaTests` | CP-107 (diario), CP-403 (obras) |
+| R-10 | `MemoriaConPartidaTests`, `ObraTextoTests`, `RegalosHumorRelacionTests` | CP-107 (diario), CP-410 (obras en texto), CP-413 (humor y relaciones), CP-403 (cuadros) |
 | R-11 | `DegradacionVanillaTests` | CP-303 |
 | R-12 | `ConvivenciaValleyTalkTests` | CP-505 |
 | R-13 | `EsquemaIntencionTests` | CP-002, CP-301 |

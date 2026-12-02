@@ -127,6 +127,8 @@ La velocidad de consolidación del búfer (`bufer_max_entradas`, `bufer_ventana_
 opcionales del bloque `atencion` en el perfil de cada personaje, con valores por defecto del motor
 (`CP-111`, ampliando `CP-106`).
 
+> Actualización de 2026-12-01: [ADR-0007](adr/0007-escultura-por-etapas.md) adelanta exclusivamente la escultura de mesa (CP-411). Elliott sigue precediendo al taller de cuadros.
+
 ### P-13 · Generación de obras pospuesta a Fase 2, empezando por Elliott en texto (2026-11-21)
 
 La generación de obras (taller de imágenes, muebles colocables y sincronización de texturas) queda
@@ -140,6 +142,7 @@ fuera de v1 y pasa a una **Fase 2**:
   (`CP-406`), usando una promesa/cita verificable en el mundo.
 - Obras con efecto mecánico (`GSS §14.1`): fuera de v1 (reabrir tras `CP-508`). Venta de obras
   (`GSS §14.2`): precio fijo por formato al entrar las obras en Fase 2.
+- **Actualización (2026-12-01):** implementada `CP-410` (Elliott y obras en texto: `apunte` 120g, `poema` 240g, `manuscrito` 420g, autocrítica acotada a 2 intentos y entrega vía `Data/Mail`), abriendo la Fase 2 antes del taller visual de Leah.
 
 ### P-14 · Iniciativa de diálogo y cambios de rutina con efecto mecánico (2026-11-21)
 

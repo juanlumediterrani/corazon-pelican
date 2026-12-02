@@ -10,5 +10,7 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("decision")] public DecisionObra Decision { get; set; } = new();
         [JsonPropertyName("estado")] public string Estado { get; set; } = "";
         [JsonPropertyName("intentos")] public int Intentos { get; set; }
+        [JsonPropertyName("texto")] public string? Texto { get; set; }
+        [JsonPropertyName("precio")] public int? Precio { get; set; }
     }
 }

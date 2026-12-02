@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .idioma import t
+
 REGLAS_SISTEMA = """\
 Habitas el valle desde dentro de la escena que recibes. Piensa como el personaje antes de comprometerte con ninguna acción.
 
@@ -14,6 +16,7 @@ Reglas de respuesta (contrato P-11):
 - El campo `pensamiento` va siempre primero: es prosa privada en primera persona; el juego nunca lo ejecuta.
 - Decide en los campos efectivos (`intencion.plan`, `intencion.cambios_rutina`, `actos`, `agenda`) usando únicamente acciones, lugares, referencias (`ref`), hitos y obras que figuren en el pulso actual. Nunca inventes un lugar ni un identificador que no esté en el apéndice o en tus recuerdos.
 - Si lo que quieres no tiene identificador en el apéndice, elige entre las opciones disponibles o renuncia en tus propias palabras.
+- Al guardar un recuerdo, cuenta en primera persona una impresión concreta de un episodio vivido. Conserva el papel de cada entidad: ver un objeto o enterarte de una llegada no equivale a encontrarte con una persona. Si la agenda sugiere un plan, déjalo en la agenda.
 - Omite los campos opcionales cuando no correspondan en lugar de enviarlos como `null`.
 - En pulsos con `motivo=interlocucion` (especialmente en modo anticipado al detectar a un jugador), precalcula `dialogo` en el idioma del pulso (por defecto español): una afirmación (`tipo="afirmacion"`, `texto`) o una pregunta con 2–3 opciones del jugador (`tipo="pregunta"`, `texto`, `opciones=[{id, texto, respuesta}]` donde `respuesta` es tu contestación inmediata a esa opción). Si respondes a un turno directo legado, incluye `frase`.
 - Si propones `actos` con `cuando` (`encargo`, `cita`), el día y hora deben ser estrictamente posteriores al momento actual del pulso.
@@ -36,7 +39,7 @@ def cargar_voz(ruta: str | Path) -> str:
 def construir_prefijo_sistema(voz: str) -> str:
     """Construye el prefijo de sistema estable (reglas + voz), idéntico entre pulsos."""
     voz_limpia = voz.replace("\r\n", "\n").strip()
-    return f"{REGLAS_SISTEMA}\n\n## Voz del personaje\n\n{voz_limpia}"
+    return f"{t(REGLAS_SISTEMA)}\n\n{t('## Voz del personaje')}\n\n{voz_limpia}"
 
 
 def _formatear_hora(hora: int) -> str:
@@ -45,27 +48,39 @@ def _formatear_hora(hora: int) -> str:
 
 def _formatear_tiempo_juego(tiempo: dict[str, Any] | None) -> str:
     if not tiempo:
-        return "desconocido"
-    return f"día {tiempo.get('dia', '?')}, {_formatear_hora(int(tiempo.get('hora', 0)))}"
+        return t("desconocido")
+    return t("día {dia}, {hora}").format(dia=tiempo.get('dia', '?'), hora=_formatear_hora(int(tiempo.get('hora', 0))))
 
 
 def _formatear_hechos(hechos: dict[str, Any]) -> list[str]:
     lineas: list[str] = []
     if "energia" in hechos:
-        lineas.append(f"- energía: {hechos['energia']}")
+        lineas.append(t("- energía: {valor}").format(valor=hechos['energia']))
     cerca = hechos.get("cerca") or []
     if cerca:
         for ent in cerca:
             partes = [f"{ent.get('ref')} ({ent.get('nombre')})"]
             if "corazones" in ent:
-                partes.append(f"{ent['corazones']} corazones")
+                partes.append(t("{n} corazones").format(n=ent['corazones']))
             if "distancia" in ent:
-                partes.append(f"a {ent['distancia']} casillas")
-            lineas.append("- cerca: " + ", ".join(partes))
+                partes.append(t("a {n} casillas").format(n=ent['distancia']))
+            lineas.append(t("- cerca: ") + ", ".join(partes))
     else:
-        lineas.append("- cerca: nadie")
+        lineas.append(t("- cerca: nadie"))
     for clave in sorted(hechos):
-        if clave in {"energia", "cerca"}:
+        if clave == "entidades" and isinstance(hechos[clave], list):
+            categorias = {"obj": t("objeto"), "mueble": t("mueble"), "npc": t("habitante"), "farmer": t("granjero"),
+                          "suceso": t("suceso"), "animal": t("animal"), "mascota": t("mascota"),
+                          "terreno": t("terreno"), "agua": t("terreno")}
+            for entidad in hechos[clave]:
+                if isinstance(entidad, dict) and isinstance(entidad.get("id"), str):
+                    ref = entidad["id"]
+                    tipo = categorias.get(ref.partition(":")[0], t("entidad"))
+                    lineas.append(f"- {tipo}: {entidad.get('prosa', '')} (`{ref}`)")
+                else:
+                    lineas.append(t("- entidad: {valor}").format(valor=entidad))
+            continue
+        if clave in {"energia", "cerca", "regalo_recibido"}:
             continue
         lineas.append(f"- {clave}: {hechos[clave]}")
     return lineas
@@ -80,7 +95,7 @@ def _formatear_recuerdos(recuerdos: list[Any]) -> list[str]:
             if isinstance(origen, list) and origen:
                 etiqueta = ", ".join(f"`{ep}`" for ep in origen if isinstance(ep, str) and ep)
                 if etiqueta:
-                    lineas.append(f"- {texto} (origen: {etiqueta})")
+                    lineas.append(t("- {texto} (origen: {etiqueta})").format(texto=texto, etiqueta=etiqueta))
                     continue
             if item.get("fuente") == "diario" and isinstance(item.get("id"), str) and item["id"]:
                 lineas.append(f"- `{item['id']}` — {texto}")
@@ -128,113 +143,155 @@ def ensamblar_prompt(
     idioma = str(pulso.get("idioma") or "").strip().lower()
     if idioma:
         nombre_idioma = {"es": "español", "en": "English", "pt": "português", "fr": "français", "de": "Deutsch", "zh": "中文", "ja": "日本語"}.get(idioma, idioma)
-        encabezado.append(f"Idioma del jugador ({idioma}): responde cualquier texto hablado al jugador (`dialogo`, `frase`, `opciones`) en {nombre_idioma}.")
+        encabezado.append(t("Idioma del jugador ({idioma}): responde cualquier texto hablado al jugador (`dialogo`, `frase`, `opciones`) en {nombre_idioma}.").format(idioma=idioma, nombre_idioma=nombre_idioma))
     if pulso.get("anticipado"):
-        encabezado.append("Modo: detección de jugador — precalcula ahora el campo `dialogo` (`afirmacion` o `pregunta` con 2–3 `opciones` y su `respuesta`/vuelta precalculada para cada opción).")
+        encabezado.append(t("Modo: detección de jugador — precalcula ahora el campo `dialogo` (`afirmacion` o `pregunta` con 2–3 `opciones` y su `respuesta`/vuelta precalculada para cada opción)."))
     if "hito" in pulso and pulso["hito"]:
         h = pulso["hito"]
         encabezado.append(f"Hito: {h.get('id')} (origen={h.get('origen')}, forma={h.get('forma')})")
     secciones.append("\n".join(encabezado))
 
-    secciones.append(f"## Escena\n{pulso.get('escena', '')}")
+    secciones.append(t("## Escena") + f"\n{pulso.get('escena', '')}")
 
     if pulso.get("interlocutor"):
         inter = pulso["interlocutor"]
         bloque_inter = [f"De `{inter.get('ref')}`: \"{inter.get('texto', '')}\""]
         if "caduca_en_ms" in pulso:
-            bloque_inter.append(f"(Caduca en {pulso['caduca_en_ms']} ms)")
-        secciones.append("## Interlocutor\n" + " ".join(bloque_inter))
+            bloque_inter.append(t("(Caduca en {ms} ms)").format(ms=pulso['caduca_en_ms']))
+        secciones.append(t("## Interlocutor") + "\n" + " ".join(bloque_inter))
 
     hechos = pulso.get("hechos") or {}
-    secciones.append("## Hechos\n" + "\n".join(_formatear_hechos(hechos)))
+    secciones.append(t("## Hechos") + "\n" + "\n".join(_formatear_hechos(hechos)))
+
+    regalo = hechos.get("regalo_recibido")
+    if isinstance(regalo, dict) and regalo.get("objeto"):
+        gusto = str(regalo.get("gusto") or "neutral")
+        de_ref = str(regalo.get("de") or t("alguien"))
+        secciones.append(
+            t("## Regalo recibido") + "\n"
+            + t("De `{de}`: «{objeto}» (gusto: `{gusto}`). ").format(de=de_ref, objeto=regalo['objeto'], gusto=gusto)
+            + t("Responde con tu voz y humor, puedes confirmar con `acepta_regalo` y, si hay episodios del día, actualizar `humor` o `relacion`.")
+        )
+
+    if hechos.get("opciones_talla"):
+        secciones.append(t("## Mesa de talla\nSi algo que has atendido te sugiere una forma, puedes elegir "
+                           "una de opciones_talla en el campo talla. Considera tu humor y la pieza que ya hay. "
+                           "Puedes parar con pausar. El campo talla basta para preparar el trabajo de hoy. "
+                           "La animación ocurre en la mesa durante tu rutina. Aún no has hecho ese corte."))
+        if motivos_rechazo:
+            secciones.append(t("Si tu única decisión era trabajar la pieza o dejarla reposar, reintenta "
+                               "con solo pensamiento y talla. Omite las acciones y actos que el motor rechazó."))
+
+    formatos_obra = hechos.get("formatos_obra") or []
+    if any(fmt in {"poema", "manuscrito", "apunte"} for fmt in formatos_obra):
+        secciones.append(
+            t("## Obra literaria\n"
+              "Si lo vivido hoy te pide escribir, puedes proponer `obra` con `formato` (`apunte`, `poema` o `manuscrito`), "
+              "`decision` anclada a la escena y `texto`. También puedes usar `ensena`, `regala` o `vende` "
+              "(a precio fijo según el formato) sobre tus obras citables en `obras`.")
+        )
 
     if hechos.get("impulso_social"):
         secciones.append(
-            "## Impulso social (opcional)\n"
+            t("## Impulso social (opcional)") + "\n"
             f"{hechos['impulso_social']}\n"
-            "Si de verdad te nace acercarte ahora (y `acercarse_a(...)` figura en tus acciones disponibles), "
-            "puedes proponer `intencion.plan` con `acercarse_a` hacia ese jugador junto con tu `dialogo` precalculado. "
-            "Si prefieres seguir con lo tuyo, simplemente omite `acercarse_a`."
+            + t("Si de verdad te nace acercarte ahora (y `acercarse_a(...)` figura en tus acciones disponibles), "
+                "puedes proponer `intencion.plan` con `acercarse_a` hacia ese jugador junto con tu `dialogo` precalculado. "
+                "Si prefieres seguir con lo tuyo, simplemente omite `acercarse_a`.")
         )
 
     lugares = pulso.get("lugares") or []
     if lugares:
         lineas_lug = [f"- `{l['id']}` — {l['prosa']}" for l in lugares]
     else:
-        lineas_lug = ["- (ninguno)"]
-    secciones.append("## Lugares\n" + "\n".join(lineas_lug))
+        lineas_lug = [t("- (ninguno)")]
+    secciones.append(t("## Lugares") + "\n" + "\n".join(lineas_lug))
 
     acciones = pulso.get("acciones_disponibles") or []
-    secciones.append("## Acciones disponibles\n" + (", ".join(acciones) if acciones else "(ninguna)"))
+    secciones.append(t("## Acciones disponibles") + "\n" + (", ".join(acciones) if acciones else t("(ninguna)")))
 
     obras = pulso.get("obras") or []
     if obras:
         lineas_obras = [f"- `{o['id']}` [{o['estado']}] — {o['prosa']}" for o in obras]
-        secciones.append("## Obras\n" + "\n".join(lineas_obras))
+        secciones.append(t("## Obras") + "\n" + "\n".join(lineas_obras))
 
     bufer = pulso.get("bufer") or []
     if bufer:
         lineas_bufer = [f"- [{_formatear_hora(int(b['hora']))}] {b['prosa']}" for b in bufer]
     else:
-        lineas_bufer = ["- (sin entradas recientes)"]
-    secciones.append("## Búfer\n" + "\n".join(lineas_bufer))
+        lineas_bufer = [t("- (sin entradas recientes)")]
+    secciones.append(t("## Búfer") + "\n" + "\n".join(lineas_bufer))
 
     huella = pulso.get("huella") or {}
     lineas_huella = [
-        f"Desde el último pensamiento: {huella.get('desde_ultimo_pensamiento_min_juego', 0)} min de juego."
+        t("Desde el último pensamiento: {min} min de juego.").format(min=huella.get('desde_ultimo_pensamiento_min_juego', 0))
     ]
     if huella.get("prosa"):
         lineas_huella.append(huella["prosa"])
     for ent in huella.get("entidades") or []:
-        lineas_huella.append(f"- `{ent['ref']}` (atención {ent['atencion']})")
-    secciones.append("## Huella de atención\n" + "\n".join(lineas_huella))
+        lineas_huella.append(t("- `{ref}` (atención {atencion})").format(ref=ent['ref'], atencion=ent['atencion']))
+    secciones.append(t("## Huella de atención") + "\n" + "\n".join(lineas_huella))
 
     if pulso.get("intencion_activa"):
         ia = pulso["intencion_activa"]
-        secciones.append(f"## Intención activa\n- `{ia.get('id')}`: {ia.get('objetivo')}")
+        secciones.append(t("## Intención activa") + f"\n- `{ia.get('id')}`: {ia.get('objetivo')}")
 
     agenda = pulso.get("agenda") or []
     if agenda:
         lineas_ag = [f"- `{a['hito']}` [{a['estado']}] — {a['prosa']}" for a in agenda]
     else:
-        lineas_ag = ["- (vacía)"]
-    secciones.append("## Agenda\n" + "\n".join(lineas_ag))
+        lineas_ag = [t("- (vacía)")]
+    secciones.append(t("## Agenda") + "\n" + "\n".join(lineas_ag))
 
     compromisos = pulso.get("compromisos_proximos") or []
     if compromisos:
         lineas_comp = [
-            f"- `{c['id']}` con `{c['con']}` ({_formatear_tiempo_juego(c.get('plazo_juego'))}): {c['prosa']}"
+            t("- `{id}` con `{con}` ({plazo}): {prosa}").format(id=c['id'], con=c['con'], plazo=_formatear_tiempo_juego(c.get('plazo_juego')), prosa=c['prosa'])
             for c in compromisos
         ]
-        secciones.append("## Compromisos próximos\n" + "\n".join(lineas_comp))
+        secciones.append(t("## Compromisos próximos") + "\n" + "\n".join(lineas_comp))
 
     episodios_diario = pulso.get("episodios_diario")
     if isinstance(episodios_diario, dict) and episodios_diario:
         lineas_ep = [f"- `{ep_id}` — {prosa}" for ep_id, prosa in episodios_diario.items()]
-        secciones.append("## Episodios del diario\n" + "\n".join(lineas_ep))
+        secciones.append(t("## Episodios del diario") + "\n" + "\n".join(lineas_ep))
     elif pulso.get("diario_dia"):
         lineas_dd = [f"- {prosa}" for prosa in pulso["diario_dia"]]
-        secciones.append("## Diario del día\n" + "\n".join(lineas_dd))
+        secciones.append(t("## Diario del día") + "\n" + "\n".join(lineas_dd))
 
     recuerdos_activos = recuerdos if recuerdos is not None else pulso.get("recuerdos")
     if recuerdos_activos:
-        secciones.append("## Recuerdos\n" + "\n".join(_formatear_recuerdos(recuerdos_activos)))
+        secciones.append(t("## Recuerdos") + "\n" + "\n".join(_formatear_recuerdos(recuerdos_activos)))
 
     humor = pulso.get("humor")
     if isinstance(humor, dict) and humor.get("resumen"):
+        valencia = str(humor.get("valencia") or "").strip()
+        etiqueta_valencia = t(", valencia {valencia}").format(valencia=valencia) if valencia else ""
         lineas_hum = [
-            f"{humor['resumen']} (intensidad {float(humor.get('intensidad', 0.0)):.2f})",
+            t("{resumen} (intensidad {intensidad}{valencia})").format(resumen=humor['resumen'], intensidad=f"{float(humor.get('intensidad', 0.0)):.2f}", valencia=etiqueta_valencia),
         ]
         origen_hum = humor.get("origen_diario") or []
         if origen_hum:
             etiquetas = ", ".join(f"`{ep}`" for ep in origen_hum if isinstance(ep, str) and ep)
             if etiquetas:
-                lineas_hum.append(f"Origen: {etiquetas}")
-        secciones.append("## Humor vigente\n" + "\n".join(lineas_hum))
+                lineas_hum.append(t("Origen: {etiquetas}").format(etiquetas=etiquetas))
+        secciones.append(t("## Humor vigente") + "\n" + "\n".join(lineas_hum))
+
+    relaciones = pulso.get("relaciones") or []
+    if relaciones:
+        lineas_rel: list[str] = []
+        for rel in relaciones:
+            if not isinstance(rel, dict) or not rel.get("impresion"):
+                continue
+            ultima = rel.get("ultima_vez")
+            marca_tiempo = f" ({_formatear_tiempo_juego(ultima)})" if isinstance(ultima, dict) else ""
+            lineas_rel.append(f"- `{rel.get('con')}`{marca_tiempo}: {rel['impresion']}")
+        if lineas_rel:
+            secciones.append(t("## Tu impresión de los demás") + "\n" + "\n".join(lineas_rel))
 
     if motivos_rechazo:
         secciones.append(
-            "## Rechazo anterior — reformula tu respuesta\n"
+            t("## Rechazo anterior — reformula tu respuesta") + "\n"
             + "\n".join(_formatear_motivos_rechazo(motivos_rechazo))
         )
 
@@ -243,9 +300,9 @@ def ensamblar_prompt(
             f"{i}. **{paso.get('paso', f'paso_{i}')}**: {paso.get('pensamiento', '')}"
             for i, paso in enumerate(pasos_cadena, start=1)
         ]
-        secciones.append("## Pensamiento previo de la cadena\n" + "\n".join(lineas_pasos))
+        secciones.append(t("## Pensamiento previo de la cadena") + "\n" + "\n".join(lineas_pasos))
 
     if instruccion_paso:
-        secciones.append(f"## Paso actual de la cadena\n{instruccion_paso}")
+        secciones.append(t("## Paso actual de la cadena") + f"\n{t(instruccion_paso)}")
 
     return PromptEnsamblado(sistema=sistema, usuario="\n\n".join(secciones))

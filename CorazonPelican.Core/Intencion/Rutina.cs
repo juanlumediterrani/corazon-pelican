@@ -162,6 +162,20 @@ namespace CorazonPelican.Core.Intencion
         public List<EntradaAgenda> Proyectar()
             => this.entradas.Select(e => e.AEntradaContrato()).ToList();
 
+        /// <summary>Inserta una entrada opcional en la agenda manteniendo el orden cronológico (CP-910).</summary>
+        internal void InsertarEntradaOrdenada(EntradaAgendaDia entrada)
+        {
+            var indice = this.entradas.FindIndex(e => e.Hora > entrada.Hora);
+            if (indice < 0)
+            {
+                this.entradas.Add(entrada);
+            }
+            else
+            {
+                this.entradas.Insert(indice, entrada);
+            }
+        }
+
         /// <summary>Actualiza el estado operativo de un hito existente (p. ej. <c>en_curso</c> o <c>cumplido</c>).</summary>
         public void MarcarEstado(string hito, string estado)
         {

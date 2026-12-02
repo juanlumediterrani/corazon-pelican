@@ -17,6 +17,7 @@ namespace CorazonPelican.Core.Dialogo
     {
         public const string Promete = "promete";
         public const string Regala = "regala";
+        public const string Vende = "vende";
         public const string Cita = "cita";
         public const string Ensena = "ensena";
         public const string Rechaza = "rechaza";
@@ -26,6 +27,7 @@ namespace CorazonPelican.Core.Dialogo
         {
             Promete,
             Regala,
+            Vende,
             Cita,
             Ensena,
             Rechaza,
@@ -52,6 +54,8 @@ namespace CorazonPelican.Core.Dialogo
             Colgada,
         };
 
+        public static readonly IReadOnlyCollection<string> Vendibles = Regalables;
+
         public static readonly IReadOnlyCollection<string> Ensenables = new HashSet<string>(StringComparer.Ordinal)
         {
             EnCurso,
@@ -61,6 +65,8 @@ namespace CorazonPelican.Core.Dialogo
         };
 
         public static bool EsRegalable(string? estado) => estado is not null && Regalables.Contains(estado);
+
+        public static bool EsVendible(string? estado) => estado is not null && Vendibles.Contains(estado);
 
         public static bool EsEnsenable(string? estado) => estado is not null && Ensenables.Contains(estado);
     }
@@ -135,7 +141,8 @@ namespace CorazonPelican.Core.Dialogo
         IReadOnlyCollection<string>? ObjetosRegaloDisponibles = null,
         Pulso? Pulso = null,
         AgendaDia? Agenda = null,
-        ContextoRutina? ContextoRutina = null)
+        ContextoRutina? ContextoRutina = null,
+        int? OroDisponibleInterlocutor = null)
     {
         /// <summary>Lugares ofrecidos en la escena, o todos los del perfil si no se filtraron.</summary>
         public LugaresOfrecidos LugaresEfectivos
@@ -162,6 +169,30 @@ namespace CorazonPelican.Core.Dialogo
                 }
 
                 return 0;
+            }
+        }
+
+        /// <summary>Oro disponible del interlocutor (explícito o deducido de la observación vigente).</summary>
+        public int? OroEfectivo
+        {
+            get
+            {
+                if (this.OroDisponibleInterlocutor is int explicito)
+                {
+                    return explicito;
+                }
+
+                if (!string.IsNullOrWhiteSpace(this.InterlocutorRef))
+                {
+                    var entidad = this.Observacion.Entidades.FirstOrDefault(e =>
+                        string.Equals(e.Ref, this.InterlocutorRef, StringComparison.Ordinal));
+                    if (entidad?.Oro is int desdeEscena)
+                    {
+                        return desdeEscena;
+                    }
+                }
+
+                return null;
             }
         }
     }
@@ -198,6 +229,7 @@ namespace CorazonPelican.Core.Dialogo
             IReadOnlyList<Acto> actosAplicados,
             IReadOnlyList<CompromisoEstado> compromisosCreados,
             IReadOnlyList<ObraPortafolio> obrasRegaladas,
+            IReadOnlyList<ObraPortafolio> obrasVendidas,
             IReadOnlyList<Recuerdo> recuerdosCreados,
             IReadOnlyList<string> etapasAplicadas)
         {
@@ -208,6 +240,7 @@ namespace CorazonPelican.Core.Dialogo
             this.ActosAplicados = actosAplicados;
             this.CompromisosCreados = compromisosCreados;
             this.ObrasRegaladas = obrasRegaladas;
+            this.ObrasVendidas = obrasVendidas;
             this.RecuerdosCreados = recuerdosCreados;
             this.EtapasAplicadas = etapasAplicadas;
         }
@@ -225,6 +258,8 @@ namespace CorazonPelican.Core.Dialogo
         public IReadOnlyList<CompromisoEstado> CompromisosCreados { get; }
 
         public IReadOnlyList<ObraPortafolio> ObrasRegaladas { get; }
+
+        public IReadOnlyList<ObraPortafolio> ObrasVendidas { get; }
 
         public IReadOnlyList<Recuerdo> RecuerdosCreados { get; }
 
@@ -244,6 +279,7 @@ namespace CorazonPelican.Core.Dialogo
                 actosAplicados: Array.Empty<Acto>(),
                 compromisosCreados: Array.Empty<CompromisoEstado>(),
                 obrasRegaladas: Array.Empty<ObraPortafolio>(),
+                obrasVendidas: Array.Empty<ObraPortafolio>(),
                 recuerdosCreados: Array.Empty<Recuerdo>(),
                 etapasAplicadas: Array.Empty<string>());
 
@@ -254,7 +290,8 @@ namespace CorazonPelican.Core.Dialogo
             IReadOnlyList<CompromisoEstado> compromisosCreados,
             IReadOnlyList<ObraPortafolio> obrasRegaladas,
             IReadOnlyList<Recuerdo> recuerdosCreados,
-            IReadOnlyList<string> etapasAplicadas)
+            IReadOnlyList<string> etapasAplicadas,
+            IReadOnlyList<ObraPortafolio>? obrasVendidas = null)
             => new(
                 aceptado: true,
                 motivos: Array.Empty<MotivoRechazo>(),
@@ -263,6 +300,7 @@ namespace CorazonPelican.Core.Dialogo
                 actosAplicados: actosAplicados,
                 compromisosCreados: compromisosCreados,
                 obrasRegaladas: obrasRegaladas,
+                obrasVendidas: obrasVendidas ?? Array.Empty<ObraPortafolio>(),
                 recuerdosCreados: recuerdosCreados,
                 etapasAplicadas: etapasAplicadas);
     }

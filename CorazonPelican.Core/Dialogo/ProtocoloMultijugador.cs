@@ -19,6 +19,7 @@ namespace CorazonPelican.Core.Dialogo
         public const string MsgDialogoResultado = "CorazonPelican.Dialogo.Resultado";
         public const string MsgDialogoConsumido = "CorazonPelican.Dialogo.Consumido";
         public const string MsgDialogoEntregarIniciativa = "CorazonPelican.Dialogo.EntregarIniciativa";
+        public const string MsgRegaloIniciar = "CorazonPelican.Regalo.Iniciar";
         public const string MsgProrrogaSincronizarMail = "CorazonPelican.Prorroga.SincronizarMail";
         public const string MsgProrrogaAbrirCarta = "CorazonPelican.Prorroga.AbrirCarta";
         public const string MsgProrrogaMostrarPregunta = "CorazonPelican.Prorroga.MostrarPregunta";
@@ -239,5 +240,14 @@ namespace CorazonPelican.Core.Dialogo
         public string NpcName { get; set; } = string.Empty;
         public int Dia { get; set; }
         public string InstantaneaJson { get; set; } = string.Empty;
+    }
+
+    public sealed class RegaloSolicitudRemota
+    {
+        public string NpcName { get; set; } = string.Empty;
+        public string FarmerName { get; set; } = string.Empty;
+        public string ObjetoId { get; set; } = string.Empty;
+        public string ObjetoNombre { get; set; } = string.Empty;
+        public string Gusto { get; set; } = string.Empty;
     }
 }

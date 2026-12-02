@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CorazonPelican.Core.Perfil;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Dialogo
 {
@@ -110,7 +111,7 @@ namespace CorazonPelican.Core.Dialogo
                     var idLimpio = lugar.Id.Trim();
                     candidatas.Add(new OpcionJugador(
                         Id: $"cita:{idLimpio}",
-                        Etiqueta: $"Quedar en {lugar.Prosa.Trim()}",
+                        Etiqueta: TextosMotor.F("Quedar en {0}", lugar.Prosa.Trim()),
                         Categoria: "cita",
                         LugarId: idLimpio));
                 }

@@ -659,8 +659,29 @@ respuesta de la interfaz del juego.
 | `ValleyTalkDesactivadoPara` | `[]` | Confirmación explícita del usuario |
 | `PelicanApiUrl` / `PelicanApiToken` | vacío | Sucesos de Pelican |
 | `Telemetria` | `true` | Registros jsonl |
+| `Idioma` | `es` | Idioma del mundo interior: `es` (fuente normativa) o `en`. Ver §12.1.1 |
 
 `CorazonConfig.Validate()` rechaza configuraciones incoherentes al arrancar, como en Pelican.
+
+#### 12.1.1. Idioma del mundo interior
+
+El español es la única fuente normativa; el inglés es una **traducción derivada** que se activa por
+configuración y nunca sustituye al español en el repo.
+
+- **Motor:** con `Idioma: "en"` se cargan `assets/personajes/<id>.en.json` (que apunta a
+  `<id>.en.plantillas.json` y `<id>.en.voz.md`) y `assets/i18n/motor.en.json`, tabla
+  `literal español → traducción` de los textos del motor que llegan a escena, búfer, diario,
+  cartas y opciones del jugador (`TextosMotor.T/F`). Si falta un perfil derivado, ese personaje
+  se gobierna en español.
+- **Mente:** `CORAZON_IDIOMA=en` (o `--idioma en`) carga `mente/i18n/en.json` para los prompts
+  (`mente.idioma.t`) y prefiere `<id>.en.voz.md`. Motor y mente deben ir en el mismo idioma.
+- **Fuera de alcance:** logs, consola y prosa de los motivos de rechazo de validación siguen en
+  español. La memoria ya guardada no se traduce.
+- **No confundir** con `pulso.idioma`, el idioma del cliente del jugador, en el que la mente le
+  habla siempre.
+- Al cambiar un texto español, actualiza su clave en la tabla derivada: los tests
+  `IdiomaInglesTests` y `mente/tests/test_idioma.py` fallan si falta una traducción o cambia un
+  placeholder.
 
 ### 12.2. Telemetría
 

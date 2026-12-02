@@ -8,6 +8,7 @@
     "pensamiento": { "$ref": "comun.schema.json#/$defs/prosa" },
     "epoca": { "$ref": "comun.schema.json#/$defs/epoca" },
     "basada_en": { "type": "integer", "minimum": 1 },
+    "talla": { "description": "Elección opcional para la próxima sesión física de hoy en la mesa.", "enum": ["ola", "hoja", "arco", "pausar"] },
     "intencion": {
       "type": "object",
       "properties": {
@@ -92,6 +93,15 @@
           {
             "type": "object",
             "properties": {
+              "acto": { "const": "vende" },
+              "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" },
+              "para": { "$ref": "comun.schema.json#/$defs/ref" }
+            },
+            "required": ["acto", "obra_id", "para"], "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "acto": { "const": "cita" },
               "lugar": { "$ref": "comun.schema.json#/$defs/idLexico" },
               "para": { "$ref": "comun.schema.json#/$defs/ref" },
@@ -115,7 +125,11 @@
           },
           {
             "type": "object",
-            "properties": { "acto": { "const": "acepta_regalo" } },
+            "properties": {
+              "acto": { "const": "acepta_regalo" },
+              "objeto": { "$ref": "comun.schema.json#/$defs/prosa" },
+              "gusto": { "$ref": "comun.schema.json#/$defs/gustoRegalo" }
+            },
             "required": ["acto"], "additionalProperties": false
           }
         ]
@@ -144,12 +158,16 @@
       "additionalProperties": false
     },
     "humor": { "$ref": "comun.schema.json#/$defs/humorPropuesto" },
+    "relacion": { "$ref": "comun.schema.json#/$defs/impresionRelacionPropuesta" },
     "obra": {
-      "description": "Decisión de una obra nueva para el taller (GSS §6.1).",
+      "description": "Decisión de una obra nueva para el taller (GSS §6.1) o entrega en texto (CP-410).",
       "type": "object",
       "properties": {
         "formato": { "$ref": "comun.schema.json#/$defs/formatoObra" },
-        "decision": { "$ref": "comun.schema.json#/$defs/decisionObra" }
+        "decision": { "$ref": "comun.schema.json#/$defs/decisionObra" },
+        "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
+        "estado": { "enum": ["en_curso", "terminada", "descartada"] },
+        "intentos": { "type": "integer", "minimum": 0, "maximum": 2 }
       },
       "required": ["formato", "decision"], "additionalProperties": false
     },

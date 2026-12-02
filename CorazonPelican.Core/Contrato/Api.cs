@@ -11,6 +11,7 @@ namespace CorazonPelican.Core.Contrato
 
         [JsonPropertyName("estado")] public string Estado { get; set; } = Aceptada;
         [JsonPropertyName("motivos")] public List<MotivoRechazo>? Motivos { get; set; }
+        [JsonPropertyName("obra_id")] public string? ObraId { get; set; }
 
         public static Resultado Rechazar(params MotivoRechazo[] motivos)
             => new() { Estado = Rechazada, Motivos = new List<MotivoRechazo>(motivos) };

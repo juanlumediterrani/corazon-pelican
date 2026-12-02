@@ -13,6 +13,7 @@ using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
 using CorazonPelican.Core.Sensorio.Prosa;
 using CorazonPelican.Core.Tiempo;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Atencion
 {
@@ -131,6 +132,9 @@ namespace CorazonPelican.Core.Atencion
 
         public PlantillasProsa Plantillas { get; }
 
+        public SesionTalla Talla { get; } = new();
+        private long ultimoPulsoTalla;
+
         public EstadoPersonaje Estado { get; }
 
         public ModoReloj ModoReloj { get; }
@@ -176,6 +180,9 @@ namespace CorazonPelican.Core.Atencion
 
         /// <summary>Se emite cuando un pulso anticipado se cancela antes de que haya encuentro (pulsoId, interlocutorRef, motivo).</summary>
         public event Action<long, string, string>? AnticipacionCancelada;
+
+        /// <summary>Se emite al enseñar, regalar o vender una obra literaria del portafolio (acto, obra, destinatarioRef).</summary>
+        public event Action<string, ObraPortafolio, string?>? ObraTextoEntregada;
 
         public RastreadorTasaMenciones RastreadorMenciones => this.rastreadorMenciones;
 
@@ -285,6 +292,7 @@ namespace CorazonPelican.Core.Atencion
         /// </summary>
         public bool DegradarARutina(string motivo, long ahoraMs)
         {
+            this.Talla.Cancelar();
             var motivoNormalizado = string.IsNullOrWhiteSpace(motivo) ? "degradacion" : motivo.Trim();
             this.pulsoPendienteDesdeMs = null;
             this.pulsoPendienteId = null;
@@ -366,11 +374,14 @@ namespace CorazonPelican.Core.Atencion
         {
             this.pulsoPendienteDesdeMs = null;
             this.pulsoPendienteId = null;
+            var teniaTallaPendiente = this.Talla.Pendiente;
+            this.Talla.Cancelar();
             this.bloqueoSinReemplazoDesdeMs = null;
             this.menteCaidaReportada = false;
             this.errorModuloPendiente = null;
 
             var teniaEstado = this.EstaReclamadoOActuando()
+                || teniaTallaPendiente
                 || this.hayCambiosRutinaActivos
                 || this.Dialogo.HayTurnoActivo
                 || this.Dialogo.PulsoAnticipadoActual is not null;
@@ -632,6 +643,7 @@ namespace CorazonPelican.Core.Atencion
             var obs = NormalizarObservacion(observacion);
             this.UltimaObservacion = obs;
             this.SincronizarAgenda(obs.Dia, horario, agendaDia, condicionesDia);
+            this.AplicarReaccionesRegaloDeObservacion(obs);
 
             if (this.ultimoDiaBufer is int diaPrevio && diaPrevio != obs.Dia)
             {
@@ -641,6 +653,7 @@ namespace CorazonPelican.Core.Atencion
 
             this.ultimoDiaBufer = obs.Dia;
 
+            var pesosConHumor = this.CalcularPesosAtencionConHumor(obs, pesosEfectivos);
             IReadOnlyList<DesgloseSaliencia> saliencias;
             using (this.medidor?.Medir("saliencia"))
             {
@@ -648,7 +661,7 @@ namespace CorazonPelican.Core.Atencion
                     this.Perfil.Rasgos,
                     estadoEfectivo,
                     this.Perfil.Umbrales.Periferia,
-                    pesosEfectivos,
+                    pesosConHumor,
                     this.FocoSensorioRef);
                 saliencias = Saliencia.Calcular(obs, contextoSaliencia, this.Novedad);
                 this.Novedad.Exponer(obs.Entidades.Select(e => e.Ref), minutosJuego);
@@ -671,7 +684,12 @@ namespace CorazonPelican.Core.Atencion
             {
                 using (this.medidor?.Medir("reflejos"))
                 {
-                    if (this.Reflejos.EvaluarYEjecutar(obs, bandas, this.EjecutorCuerpo, ahoraMs) is not null)
+                    var humorReflejos = GestorHumor.ObtenerVigente(
+                        this.Estado,
+                        new TiempoJuego { Dia = obs.Dia, Hora = obs.Hora },
+                        this.Perfil.ObtenerConfigHumor(),
+                        disiparSiDebil: false);
+                    if (this.Reflejos.EvaluarYEjecutar(obs, bandas, this.EjecutorCuerpo, ahoraMs, humorReflejos) is not null)
                     {
                         this.SincronizarDesdeContextoCuerpo(this.EjecutorCuerpo.Contexto);
                         estadoEfectivo = estadoAtencion ?? this.EstadoAtencionActual;
@@ -989,6 +1007,14 @@ namespace CorazonPelican.Core.Atencion
                 motivos.Add(errorOrigen);
             }
 
+            if (respuesta.Talla is { } opcion && (this.Perfil.MesaTalla == null
+                || pulso.Id <= this.ultimoPulsoTalla || pulso.Epoca != this.Epoca
+                || !pulso.Hechos.TryGetValue("opciones_talla", out var oferta) || oferta.ValueKind != JsonValueKind.Array
+                || !oferta.EnumerateArray().Any(v => v.ValueKind == JsonValueKind.String && v.GetString() == opcion)
+                || this.UltimaObservacion?.Dia != pulso.TiempoJuego.Dia
+                || !SesionTalla.Opciones(this.Estado.Escultura, pulso.TiempoJuego.Dia).Contains(opcion)))
+                motivos.Add(new MotivoRechazo("talla_no_disponible", "talla", "la mesa ya no ofrece esa sesión de talla"));
+
             var errorMemoria = AplicadorTurnoDialogo.PrevalidarMemoria(respuesta.Memoria);
             if (errorMemoria is not null)
             {
@@ -1001,6 +1027,24 @@ namespace CorazonPelican.Core.Atencion
                 if (errorHumor is not null)
                 {
                     motivos.Add(errorHumor);
+                }
+            }
+
+            if (respuesta.Relacion is not null)
+            {
+                var errorRelacion = GestorRelaciones.ValidarPropuesta(pulso, respuesta, this.Estado);
+                if (errorRelacion is not null)
+                {
+                    motivos.Add(errorRelacion);
+                }
+            }
+
+            if (respuesta.Obra is not null)
+            {
+                var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, this.Perfil);
+                if (errorObra is not null)
+                {
+                    motivos.Add(errorObra);
                 }
             }
 
@@ -1130,10 +1174,18 @@ namespace CorazonPelican.Core.Atencion
             {
                 var compromisosCreados = new List<CompromisoEstado>();
                 var obrasRegaladas = new List<ObraPortafolio>();
+                var obrasVendidas = new List<ObraPortafolio>();
                 foreach (var acto in respuesta.Actos)
                 {
-                    AplicadorTurnoDialogo.AplicarActo(acto, this.Estado, compromisosCreados, obrasRegaladas);
+                    AplicadorTurnoDialogo.AplicarActo(acto, this.Estado, compromisosCreados, obrasRegaladas, obrasVendidas);
                     this.telemetria?.RegistrarActo(this.Perfil.Id, acto, obsVigente.Dia, obsVigente.Hora, aceptado: true);
+                    if (acto.Tipo is TiposActo.Ensena or TiposActo.Regala or TiposActo.Vende
+                        && !string.IsNullOrWhiteSpace(acto.ObraId)
+                        && ValidadorActos.BuscarObra(this.Estado, acto.ObraId) is { } obraAfectada
+                        && GestorPortafolio.EsFormatoTexto(obraAfectada.Formato))
+                    {
+                        this.ObraTextoEntregada?.Invoke(acto.Tipo, obraAfectada, acto.Para ?? pulso.Interlocutor?.Ref);
+                    }
                 }
             }
 
@@ -1157,6 +1209,30 @@ namespace CorazonPelican.Core.Atencion
                     this.telemetria?.RegistrarRechazo(this.Perfil.Id, respuesta.BasadaEn, rechazoHumor, pulso.Epoca);
                     return rechazoHumor;
                 }
+            }
+
+            if (respuesta.Relacion is not null)
+            {
+                var errorRelacion = GestorRelaciones.AplicarPropuesta(this.Estado, pulso, respuesta);
+                if (errorRelacion is not null)
+                {
+                    var rechazoRelacion = Resultado.Rechazar(errorRelacion);
+                    this.telemetria?.RegistrarRechazo(this.Perfil.Id, respuesta.BasadaEn, rechazoRelacion, pulso.Epoca);
+                    return rechazoRelacion;
+                }
+            }
+
+            string? obraCreadaId = null;
+            if (respuesta.Obra is not null)
+            {
+                var obraCreada = GestorPortafolio.AplicarPropuesta(this.Estado, this.Perfil, pulso, respuesta.Obra);
+                obraCreadaId = obraCreada.ObraId;
+            }
+
+            if (respuesta.Talla != null)
+            {
+                this.Talla.Elegir(respuesta.Talla, diaMenciones);
+                this.ultimoPulsoTalla = pulso.Id;
             }
 
             this.telemetria?.RegistrarRespuesta(respuesta, this.Perfil.Id);
@@ -1210,7 +1286,11 @@ namespace CorazonPelican.Core.Atencion
                 }
             }
 
-            return new Resultado { Estado = Resultado.Aceptada };
+            return new Resultado
+            {
+                Estado = Resultado.Aceptada,
+                ObraId = obraCreadaId,
+            };
         }
 
         /// <summary>
@@ -1304,6 +1384,81 @@ namespace CorazonPelican.Core.Atencion
                 epoca: this.Epoca);
 
             return reaccion;
+        }
+
+        /// <summary>
+        /// Inicia un turno de diálogo tras recibir un regalo del jugador (ADR-0008, CP-413):
+        /// registra el episodio y su reacción emocional en <see cref="GestorHumor"/>, enriquece la
+        /// observación con objeto y gusto, y emite el pulso de interlocución con reflejo inmediato.
+        /// </summary>
+        public ReaccionInmediataDialogo IniciarTurnoRegalo(
+            Observacion observacion,
+            string interlocutorRef,
+            string nombreInterlocutor,
+            string? objetoId,
+            string objetoNombre,
+            string? gusto,
+            long ahoraMs,
+            double reaccionMs = 0,
+            bool enEvento = false,
+            bool valleyTalkActivo = false,
+            int? caducaEnMs = null,
+            HorarioDia? horario = null,
+            AgendaDia? agendaDia = null)
+        {
+            if (observacion is null)
+            {
+                throw new ArgumentNullException(nameof(observacion));
+            }
+
+            var obsNormalizada = NormalizarObservacion(observacion);
+            var nombreLim = string.IsNullOrWhiteSpace(nombreInterlocutor) ? interlocutorRef : nombreInterlocutor.Trim();
+            var objLim = string.IsNullOrWhiteSpace(objetoNombre) ? "un regalo" : objetoNombre.Trim();
+            var gustoNorm = GustosRegalo.Normalizar(gusto) ?? GustosRegalo.Neutral;
+            var sucesoRef = $"suceso:regalo:{obsNormalizada.Dia}:{interlocutorRef}:{objLim}:{ahoraMs}";
+            var descripcion = TextosMotor.F("regalo recibido de {0}: {1} ({2})", nombreLim, objLim, GustosRegalo.AProsa(gustoNorm));
+
+            var sucesos = (obsNormalizada.Sucesos ?? Array.Empty<SucesoObservado>())
+                .Where(s => !string.Equals(s.Tipo, "regalo", StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(s.ActorRef, interlocutorRef, StringComparison.Ordinal))
+                .ToList();
+            sucesos.Add(new SucesoObservado(
+                sucesoRef,
+                "regalo",
+                descripcion,
+                ActorRef: interlocutorRef,
+                ObjetoId: string.IsNullOrWhiteSpace(objetoId) ? null : objetoId.Trim(),
+                ObjetoNombre: objLim,
+                Gusto: gustoNorm));
+
+            var entidades = obsNormalizada.Entidades
+                .Where(e => e.Categoria != CategoriaEntidad.Suceso || !e.Ref.StartsWith("suceso:regalo:", StringComparison.Ordinal))
+                .ToList();
+            entidades.Add(new EntidadObservada(
+                sucesoRef,
+                CategoriaEntidad.Suceso,
+                descripcion,
+                obsNormalizada.Ubicacion,
+                obsNormalizada.X,
+                obsNormalizada.Y,
+                new[] { "regalo", "suceso", "persona" },
+                Visible: true,
+                Distancia: 1.0));
+
+            var obsEnriquecida = obsNormalizada with { Sucesos = sucesos, Entidades = entidades };
+            this.AplicarReaccionesRegaloDeObservacion(obsEnriquecida);
+
+            return this.IniciarTurnoDialogo(
+                obsEnriquecida,
+                interlocutorRef,
+                nombreLim,
+                ahoraMs,
+                reaccionMs,
+                enEvento,
+                valleyTalkActivo,
+                caducaEnMs,
+                horario,
+                agendaDia);
         }
 
         public DesenlaceDialogoTurno EvaluarTickDialogo(long ahoraMs, bool interlocutorPresente, int dia, int hora, string interlocutorRef)
@@ -1439,8 +1594,8 @@ namespace CorazonPelican.Core.Atencion
                 }
 
                 var prosa = eleccion.Aceptada
-                    ? $"Hablé con {nombre}: «{eleccion.PreguntaTexto}» — eligió «{eleccion.OpcionTexto}» y respondí «{eleccion.Vuelta}»."
-                    : $"Hablé con {nombre}: «{respuestaEfectiva}».";
+                    ? TextosMotor.F("Hablé con {0}: «{1}» — eligió «{2}» y respondí «{3}».", nombre, eleccion.PreguntaTexto, eleccion.OpcionTexto, eleccion.Vuelta)
+                    : TextosMotor.F("Hablé con {0}: «{1}».", nombre, respuestaEfectiva);
 
                 this.Bufer.RegistrarPercepcion(diaValido, horaValida, Banda.Foco, 0.9, prosa, interlocutorRef);
                 this.pendientesDiario.RegistrarPercepcion(diaValido, horaValida, Banda.Foco, 0.9, prosa, interlocutorRef);
@@ -1462,7 +1617,7 @@ namespace CorazonPelican.Core.Atencion
             if (!string.IsNullOrWhiteSpace(mensaje))
             {
                 this.Dialogo.RegistrarUltimoMensaje(diaValido, interlocutorRef, mensaje);
-                var prosa = $"Hablé con {nombre}: «{mensaje}».";
+                var prosa = TextosMotor.F("Hablé con {0}: «{1}».", nombre, mensaje);
                 this.Bufer.RegistrarPercepcion(diaValido, horaValida, Banda.Foco, 0.85, prosa, interlocutorRef);
                 this.pendientesDiario.RegistrarPercepcion(diaValido, horaValida, Banda.Foco, 0.85, prosa, interlocutorRef);
                 this.telemetria?.RegistrarDialogo(
@@ -1550,6 +1705,19 @@ namespace CorazonPelican.Core.Atencion
             pulso.Idioma = string.IsNullOrWhiteSpace(this.Idioma) ? null : this.Idioma.Trim();
             pulso.TiempoJuego = new TiempoJuego { Dia = diaPulso, Hora = horaPulso };
             pulso.TiempoRealUtc = DateTimeOffset.UtcNow.ToString("O");
+            if (this.Perfil.FormatosObra.Count > 0)
+            {
+                pulso.Hechos["formatos_obra"] = JsonSerializer.SerializeToElement(this.Perfil.FormatosObra);
+            }
+
+            if (this.Perfil.MesaTalla != null)
+            {
+                if (this.Estado.Escultura is { } pieza)
+                    pulso.Hechos["pieza_en_mesa"] = JsonSerializer.SerializeToElement(new { id = pieza.Id, motivo = pieza.Motivo, etapa = SesionTalla.Etapas[pieza.Etapa] });
+                var opciones = SesionTalla.Opciones(this.Estado.Escultura, diaPulso);
+                if (opciones.Length > 0 && motivoPulso != Motivos.Interlocucion)
+                    pulso.Hechos["opciones_talla"] = JsonSerializer.SerializeToElement(opciones);
+            }
             pulso.Bufer = this.Bufer.Consolidar(diaPulso, horaPulso).ToList();
             pulso.Huella = this.Huella.EmitirPulso(diaPulso, this.Plantillas);
             pulso.Agenda = this.ConstruirAgenda(disparo, horario, agendaDia);
@@ -1576,6 +1744,32 @@ namespace CorazonPelican.Core.Atencion
             if (humorVigente is not null)
             {
                 pulso.Humor = humorVigente;
+            }
+
+            var relacionesPulso = GestorRelaciones.ProyectarParaPulso(
+                this.Estado,
+                obs.Entidades.Select(e => e.Ref),
+                interlocutorRef);
+            if (relacionesPulso.Count > 0)
+            {
+                pulso.Relaciones = relacionesPulso;
+            }
+
+            var sucesoRegalo = ResolverSucesoRegaloParaPulso(obs, interlocutorRef);
+            if (sucesoRegalo is not null && !string.IsNullOrWhiteSpace(sucesoRegalo.ActorRef))
+            {
+                var hechoRegalo = new Dictionary<string, object?>
+                {
+                    ["de"] = sucesoRegalo.ActorRef,
+                    ["objeto"] = string.IsNullOrWhiteSpace(sucesoRegalo.ObjetoNombre) ? sucesoRegalo.Descripcion : sucesoRegalo.ObjetoNombre.Trim(),
+                    ["gusto"] = GustosRegalo.Normalizar(sucesoRegalo.Gusto) ?? GustosRegalo.Neutral,
+                };
+                if (!string.IsNullOrWhiteSpace(sucesoRegalo.ObjetoId))
+                {
+                    hechoRegalo["objeto_id"] = sucesoRegalo.ObjetoId;
+                }
+
+                pulso.Hechos["regalo_recibido"] = JsonSerializer.SerializeToElement(hechoRegalo);
             }
 
             if (motivoPulso == Motivos.Hito)
@@ -1614,6 +1808,14 @@ namespace CorazonPelican.Core.Atencion
                     Texto = disparo.Detalle ?? string.Empty,
                 };
                 pulso.CaducaEnMs = this.tiempoMaxRespuestaMs;
+                if (sucesoRegalo is not null && pulso.EpisodiosDiario is null && pulso.DiarioDia is null)
+                {
+                    var episodiosDia = Consolidacion.ProyectarEpisodiosDelDia(this.Estado, diaPulso);
+                    if (episodiosDia.Count > 0)
+                    {
+                        pulso.EpisodiosDiario = episodiosDia;
+                    }
+                }
             }
 
             var ofrecidosAcercarse = new HashSet<string>(StringComparer.Ordinal);
@@ -2100,6 +2302,7 @@ namespace CorazonPelican.Core.Atencion
                 AccionesDisponibles = this.Perfil.Acciones
                     .Where(a => !string.Equals(a, "acercarse_a", StringComparison.Ordinal))
                     .ToList(),
+                Obras = GestorPortafolio.ProyectarObrasCitables(this.Estado),
                 ObraEnCurso = obraEnCurso,
                 IntencionActiva = intencionActiva,
                 PesosIntencion = pesosIntencion,
@@ -2111,6 +2314,75 @@ namespace CorazonPelican.Core.Atencion
                 or Motivos.FinIntencion or Motivos.Compromiso or Motivos.Transicion => disparo.Motivo,
             _ => Motivos.Deriva,
         };
+
+        private void AplicarReaccionesRegaloDeObservacion(Observacion obs)
+        {
+            if (obs.Sucesos is null || obs.Sucesos.Count == 0)
+            {
+                return;
+            }
+
+            var configHumor = this.Perfil.ObtenerConfigHumor();
+            foreach (var suceso in obs.Sucesos)
+            {
+                if (suceso is not null && EsSucesoRegalo(suceso.Tipo))
+                {
+                    GestorHumor.AplicarReaccionRegalo(this.Estado, obs, suceso, configHumor);
+                }
+            }
+        }
+
+        private IReadOnlyDictionary<string, double>? CalcularPesosAtencionConHumor(
+            Observacion obs,
+            IReadOnlyDictionary<string, double>? pesosBase)
+        {
+            var factor = GestorHumor.MultiplicadorSalienciaSocial(
+                this.Estado,
+                new TiempoJuego { Dia = obs.Dia, Hora = obs.Hora },
+                this.Perfil.ObtenerConfigHumor());
+            if (Math.Abs(factor - 1.0) < 0.0001)
+            {
+                return pesosBase;
+            }
+
+            var copia = pesosBase is null
+                ? new Dictionary<string, double>(StringComparer.Ordinal)
+                : new Dictionary<string, double>(pesosBase, StringComparer.Ordinal);
+            var actual = copia.TryGetValue("persona", out var pesoPersona) ? pesoPersona : 1.0;
+            copia["persona"] = Math.Max(0.1, actual * factor);
+            return copia;
+        }
+
+        private static SucesoObservado? ResolverSucesoRegaloParaPulso(Observacion obs, string? interlocutorRef)
+        {
+            if (obs.Sucesos is null || obs.Sucesos.Count == 0)
+            {
+                return null;
+            }
+
+            for (var i = obs.Sucesos.Count - 1; i >= 0; i--)
+            {
+                var s = obs.Sucesos[i];
+                if (s is null || !EsSucesoRegalo(s.Tipo))
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(interlocutorRef)
+                    || string.Equals(s.ActorRef, interlocutorRef, StringComparison.Ordinal))
+                {
+                    return s;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool EsSucesoRegalo(string? tipo)
+            => !string.IsNullOrWhiteSpace(tipo)
+                && (string.Equals(tipo, "regalo", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(tipo, "regalo_ofrecido", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(tipo, "regalo_recibido", StringComparison.OrdinalIgnoreCase));
 
         private static Observacion NormalizarObservacion(Observacion observacion)
         {

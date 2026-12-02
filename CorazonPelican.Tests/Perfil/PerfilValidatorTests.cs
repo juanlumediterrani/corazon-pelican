@@ -7,9 +7,12 @@ namespace CorazonPelican.Tests.Perfil;
 public class PerfilValidatorTests
 {
     private static readonly string RutaLeah = Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.json");
+    private static readonly string RutaElliott = Repo.Ruta("CorazonPelican", "assets", "personajes", "elliott.json");
 
     /// <summary>Lee como lo hace SMAPI: Newtonsoft.Json con [DataContract]/[DataMember].</summary>
     private static PerfilPersonaje Leah() => JsonConvert.DeserializeObject<PerfilPersonaje>(File.ReadAllText(RutaLeah))!;
+
+    private static PerfilPersonaje Elliott() => JsonConvert.DeserializeObject<PerfilPersonaje>(File.ReadAllText(RutaElliott))!;
 
     private static ResultadoValidacionPerfil Validar(PerfilPersonaje perfil) => PerfilValidator.Validar(perfil, ModoValidacion.Desarrollo);
 
@@ -209,5 +212,36 @@ public class PerfilValidatorTests
 
         Assert.True(Contrato.Esquemas.EsValido("perfil", System.Text.Json.Nodes.JsonNode.Parse(vuelta)));
         Assert.Equal(JToken.Parse(File.ReadAllText(RutaLeah))["lexico"]!["lugares"]!.Count(), JToken.Parse(vuelta)["lexico"]!["lugares"]!.Count());
+    }
+
+    [Fact]
+    public void Elliott_se_lee_con_los_nombres_del_esquema_y_formatos_literarios()
+    {
+        var elliott = Elliott();
+
+        Assert.Equal("elliott", elliott.Id);
+        Assert.Equal("Elliott", elliott.Npc);
+        Assert.Equal(new[] { "apunte", "poema", "manuscrito" }, elliott.FormatosObra);
+        Assert.Contains(elliott.Lexico.Lugares, l => l.Id == "escritorio" && l.Sentable);
+        Assert.Contains(elliott.Lexico.Lugares, l => l.Id == "orilla_playa" && l.Ubicacion == "Beach");
+        Assert.Null(elliott.MesaTalla);
+    }
+
+    [Fact]
+    public void Elliott_cumple_el_esquema_y_valida_en_desarrollo_y_normal_sin_avisos_ni_errores()
+    {
+        var documento = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(RutaElliott));
+        Assert.True(Contrato.Esquemas.EsValido("perfil", documento));
+
+        var desarrollo = PerfilValidator.Validar(Elliott(), ModoValidacion.Desarrollo);
+        Assert.True(desarrollo.EsValido, string.Join("\n", desarrollo.Errores));
+        Assert.Empty(desarrollo.Avisos);
+
+        var normal = PerfilValidator.Validar(Elliott(), ModoValidacion.Normal);
+        Assert.True(normal.EsValido, string.Join("\n", normal.Errores));
+        Assert.Empty(normal.Avisos);
+
+        var vuelta = JsonConvert.SerializeObject(Elliott(), new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+        Assert.True(Contrato.Esquemas.EsValido("perfil", System.Text.Json.Nodes.JsonNode.Parse(vuelta)));
     }
 }

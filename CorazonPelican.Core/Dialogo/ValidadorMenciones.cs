@@ -345,6 +345,16 @@ namespace CorazonPelican.Core.Dialogo
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(respuesta.Obra?.Texto))
+            {
+                lista.Add(("obra.texto", respuesta.Obra.Texto));
+            }
+
+            if (!string.IsNullOrWhiteSpace(respuesta.Relacion?.Impresion))
+            {
+                lista.Add(("relacion.impresion", respuesta.Relacion.Impresion));
+            }
+
             return lista;
         }
 
@@ -471,6 +481,20 @@ namespace CorazonPelican.Core.Dialogo
                 IndexarTexto(pulso.Humor.Resumen, refsAncladas, tokensAnclados);
             }
 
+            if (pulso.Relaciones is not null)
+            {
+                foreach (var relPulso in pulso.Relaciones)
+                {
+                    if (relPulso is null)
+                    {
+                        continue;
+                    }
+
+                    IndexarIdentidad(relPulso.Con, refsAncladas, tokensAnclados);
+                    IndexarTexto(relPulso.Impresion, refsAncladas, tokensAnclados);
+                }
+            }
+
             if (pulso.Interlocutor is not null)
             {
                 IndexarIdentidad(pulso.Interlocutor.Ref, refsAncladas, tokensAnclados);
@@ -497,6 +521,8 @@ namespace CorazonPelican.Core.Dialogo
                         IndexarIdentidad(suc.Ref, refsAncladas, tokensAnclados);
                         IndexarIdentidad(suc.ActorRef, refsAncladas, tokensAnclados);
                         IndexarIdentidad(suc.ObjetoId, refsAncladas, tokensAnclados);
+                        IndexarTexto(suc.ObjetoNombre, refsAncladas, tokensAnclados);
+                        IndexarTexto(suc.Gusto, refsAncladas, tokensAnclados);
                         IndexarTexto(suc.Descripcion, refsAncladas, tokensAnclados);
                     }
                 }

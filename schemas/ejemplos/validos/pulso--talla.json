@@ -1,0 +1,29 @@
+{
+  "id": 1070,
+  "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
+  "personaje": "leah",
+  "motivo": "hito",
+  "tiempo_juego": { "dia": 69, "hora": 900 },
+  "hito": { "id": "fall:0900", "origen": "rutina", "forma": "pensamiento" },
+  "escena": "Estás en tu casa frente a la mesa de esculpir, con la luz de la mañana entrando por la ventana.",
+  "hechos": {
+    "energia": "media",
+    "cerca": [],
+    "opciones_talla": ["ola", "pausar"],
+    "pieza_en_mesa": { "id": "talla-ep-4", "motivo": "ola", "etapa": "bloque" }
+  },
+  "acciones_disponibles": ["ir_a(tu_casa)", "esperar", "volver_a_rutina"],
+  "lugares": [
+    { "id": "tu_casa", "prosa": "tu casa" },
+    { "id": "mesa_de_esculpir", "prosa": "tu mesa de esculpir" }
+  ],
+  "bufer": [],
+  "huella": {
+    "desde_ultimo_pensamiento_min_juego": 60,
+    "prosa": "Has recordado las olas sobre la madera.",
+    "entidades": []
+  },
+  "agenda": [
+    { "hito": "fall:0900", "prosa": "trabajar en la mesa de esculpir", "estado": "en_curso" }
+  ]
+}

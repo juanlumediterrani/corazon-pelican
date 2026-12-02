@@ -78,7 +78,9 @@
       },
       "required": ["titulo", "tema", "composicion", "paleta", "nota"], "additionalProperties": false
     },
-    "formatoObra": { "enum": ["boceto", "cuadro_pequeno", "cuadro_mediano"] },
+    "formatoObra": { "enum": ["boceto", "cuadro_pequeno", "cuadro_mediano", "poema", "manuscrito", "apunte"] },
+    "gustoRegalo": { "enum": ["encanta", "gusta", "neutral", "no_gusta", "detesta"] },
+    "valenciaHumor": { "enum": ["positivo", "neutro", "negativo"] },
     "motivoRechazo": {
       "description": "Motivo en dos formas: código para el arnés y prosa para que la mente reformule (ADS §4.1).",
       "type": "object",
@@ -96,6 +98,7 @@
         "resumen": { "type": "string", "minLength": 1, "maxLength": 200 },
         "intensidad": { "type": "number", "minimum": 0, "maximum": 1 },
         "intensidad_inicial": { "type": "number", "minimum": 0, "maximum": 1 },
+        "valencia": { "$ref": "#/$defs/valenciaHumor" },
         "origen_diario": {
           "type": "array",
           "minItems": 1,
@@ -113,6 +116,7 @@
       "properties": {
         "resumen": { "type": "string", "minLength": 1, "maxLength": 200 },
         "intensidad": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "valencia": { "$ref": "#/$defs/valenciaHumor" },
         "origen_diario": {
           "type": "array",
           "minItems": 1,
@@ -122,6 +126,22 @@
         "significativa": { "type": "boolean" }
       },
       "required": ["resumen", "intensidad", "origen_diario"],
+      "additionalProperties": false
+    },
+    "impresionRelacionPropuesta": {
+      "description": "Impresión acumulada sobre una persona propuesta por la mente y respaldada en episodios vividos (ADR-0008, CP-413).",
+      "type": "object",
+      "properties": {
+        "con": { "$ref": "#/$defs/ref" },
+        "impresion": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "origen_diario": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/idEpisodio" }
+        }
+      },
+      "required": ["con", "impresion", "origen_diario"],
       "additionalProperties": false
     }
   }

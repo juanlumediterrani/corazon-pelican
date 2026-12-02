@@ -15,6 +15,14 @@ from typing import Any
 _PATRON_PALABRA = re.compile(r"[a-z0-9_]+")
 _PATRON_REF = re.compile(r"\b[a-z][a-z_]*:[^\s,;\"'()\[\]]+")
 
+_STOPWORDS_INGLES = frozenset(
+    "a an the of to in on at by for from with without into onto over under about after before "
+    "and or but if then than so as is are was were be been being am do does did have has had "
+    "it its this that these those there here you your yours i me my we our they them their he him "
+    "his she her not no very just still also too only more most some any all each every one "
+    "can could will would may might must should what which who whom when where why how while "
+    "today now again ever never".split()
+)
 _STOPWORDS = frozenset(
     {
         "el",
@@ -92,7 +100,7 @@ _STOPWORDS = frozenset(
         "no",
         "si",
     }
-)
+) | _STOPWORDS_INGLES
 
 
 def estimar_tokens(texto: str) -> int:

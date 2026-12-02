@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.Serialization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -36,14 +37,15 @@ namespace CorazonPelican.Core.Contrato
         [JsonExtensionData] public Dictionary<string, JsonElement>? CamposExtra { get; set; }
     }
 
-    /// <summary>Decisión de una obra (GSS §6.1): todo prosa, el taller la convierte en imagen.</summary>
+    /// <summary>Decisión de una obra (GSS §6.1): todo prosa, el taller o la mente literaria la materializa.</summary>
+    [DataContract]
     public sealed class DecisionObra
     {
-        [JsonPropertyName("titulo")] public string Titulo { get; set; } = "";
-        [JsonPropertyName("tema")] public string Tema { get; set; } = "";
-        [JsonPropertyName("composicion")] public string Composicion { get; set; } = "";
-        [JsonPropertyName("paleta")] public string Paleta { get; set; } = "";
-        [JsonPropertyName("nota")] public string Nota { get; set; } = "";
+        [JsonPropertyName("titulo"), DataMember(Name = "titulo")] public string Titulo { get; set; } = "";
+        [JsonPropertyName("tema"), DataMember(Name = "tema")] public string Tema { get; set; } = "";
+        [JsonPropertyName("composicion"), DataMember(Name = "composicion")] public string Composicion { get; set; } = "";
+        [JsonPropertyName("paleta"), DataMember(Name = "paleta")] public string Paleta { get; set; } = "";
+        [JsonPropertyName("nota"), DataMember(Name = "nota")] public string Nota { get; set; } = "";
     }
 
     /// <summary>Motivo de rechazo en dos formas: código para el arnés, prosa para la mente (ADS §4.1).</summary>
@@ -69,6 +71,7 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("resumen")] public string Resumen { get; set; } = "";
         [JsonPropertyName("intensidad")] public double Intensidad { get; set; }
         [JsonPropertyName("intensidad_inicial")] public double? IntensidadInicial { get; set; }
+        [JsonPropertyName("valencia")] public string? Valencia { get; set; }
         [JsonPropertyName("origen_diario")] public List<string> OrigenDiario { get; set; } = new();
         [JsonPropertyName("creado_en")] public TiempoJuego? CreadoEn { get; set; }
     }
@@ -78,7 +81,24 @@ namespace CorazonPelican.Core.Contrato
     {
         [JsonPropertyName("resumen")] public string Resumen { get; set; } = "";
         [JsonPropertyName("intensidad")] public double Intensidad { get; set; }
+        [JsonPropertyName("valencia")] public string? Valencia { get; set; }
         [JsonPropertyName("origen_diario")] public List<string> OrigenDiario { get; set; } = new();
         [JsonPropertyName("significativa")] public bool? Significativa { get; set; }
+    }
+
+    /// <summary>Impresión relacional vigente proyectada en el pulso (ADR-0008, CP-413).</summary>
+    public sealed class RelacionPulso
+    {
+        [JsonPropertyName("con")] public string Con { get; set; } = "";
+        [JsonPropertyName("impresion")] public string Impresion { get; set; } = "";
+        [JsonPropertyName("ultima_vez")] public TiempoJuego? UltimaVez { get; set; }
+    }
+
+    /// <summary>Impresión relacional propuesta por la mente y anclada al diario (ADR-0008, CP-413).</summary>
+    public sealed class ImpresionRelacionPropuesta
+    {
+        [JsonPropertyName("con")] public string Con { get; set; } = "";
+        [JsonPropertyName("impresion")] public string Impresion { get; set; } = "";
+        [JsonPropertyName("origen_diario")] public List<string> OrigenDiario { get; set; } = new();
     }
 }

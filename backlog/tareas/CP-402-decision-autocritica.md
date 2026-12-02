@@ -1,7 +1,7 @@
 ---
 id: CP-402
 titulo: Decisión de obra y autocrítica de la mente
-estado: dormida
+estado: hecha
 prioridad: P2
 hito: F4
 depende_de: [CP-401, CP-204]
@@ -27,9 +27,9 @@ GSS §6.1. Descartar bocetos es canónico; la nota de cómo se siente con el res
 
 ## Criterios de aceptación
 
-- [ ] pytest con FakeLLM: tras 2 repeticiones rechazadas la obra queda `descartada` o `boceto`, nunca en bucle.
-- [ ] Toda decisión cita al menos un elemento de la escena de origen.
-- [ ] La autocrítica queda en el portafolio como nota de la obra.
+- [x] pytest con FakeLLM: tras 2 repeticiones rechazadas la obra queda `descartada` o `boceto`, nunca en bucle.
+- [x] Toda decisión cita al menos un elemento de la escena de origen.
+- [x] La autocrítica queda en el portafolio como nota de la obra.
 
 ## Fuera de alcance
 

@@ -357,6 +357,7 @@ namespace CorazonPelican.Core.Memoria
                     .Select(o => new Obra
                     {
                         ObraId = o.ObraId,
+                        Formato = o.Formato,
                         Estado = o.Estado,
                         Decision = o.Decision is null
                             ? new DecisionObra()
@@ -368,6 +369,9 @@ namespace CorazonPelican.Core.Memoria
                                 Paleta = o.Decision.Paleta,
                                 Nota = o.Decision.Nota,
                             },
+                        Intentos = o.Intentos,
+                        Texto = o.Texto,
+                        Precio = o.Precio,
                     })
                     .ToList(),
                 Humor = humorVigente,
@@ -444,6 +448,7 @@ namespace CorazonPelican.Core.Memoria
                 Compromisos = origen.Compromisos,
                 Contadores = origen.Contadores,
                 IntencionActiva = origen.IntencionActiva,
+                Escultura = origen.Escultura,
                 Humor = origen.Humor,
             };
         }

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import httpx
 
+from mente.idioma import IDIOMAS_ADMITIDOS
+from mente.idioma import configurar as configurar_idioma
 from mente.cliente_motor import (
     AlmacenCursor,
     CicloMente,
@@ -53,6 +55,7 @@ class ConfigServicioMente:
     espera_ms: int = 25000
     pausa_error_s: float = 5.0
     una_vez: bool = False
+    idioma: str = "es"
 
 
 def _leer_env_opcional(env: Mapping[str, str], clave: str) -> str | None:
@@ -92,21 +95,29 @@ def resolver_ruta_voz(
     voz_path: Path | None = None,
     assets_dir: Path | None = None,
     raiz_repo: Path = RAIZ_REPO_POR_DEFECTO,
+    idioma: str = "es",
 ) -> Path:
-    """Localiza `{personaje}.voz.md` a partir de ruta explícita, directorio de assets o repo."""
+    """Localiza `{personaje}.voz.md` (o `{personaje}.{idioma}.voz.md` si existe) a partir de ruta explícita, directorio de assets o repo."""
     if voz_path is not None:
         return voz_path
+    codigo = (idioma or "es").strip().lower()
+    nombres = ([f"{personaje}.{codigo}.voz.md"] if codigo != "es" else []) + [f"{personaje}.voz.md"]
     if assets_dir is not None:
-        return assets_dir / "personajes" / f"{personaje}.voz.md"
+        for nombre in nombres:
+            candidato = assets_dir / "personajes" / nombre
+            if candidato.is_file():
+                return candidato
+        return assets_dir / "personajes" / nombres[-1]
 
-    candidatos = (
-        raiz_repo / "CorazonPelican" / "assets" / "personajes" / f"{personaje}.voz.md",
-        raiz_repo / "assets" / "personajes" / f"{personaje}.voz.md",
-    )
+    candidatos = [
+        base / nombre
+        for nombre in nombres
+        for base in (raiz_repo / "CorazonPelican" / "assets" / "personajes", raiz_repo / "assets" / "personajes")
+    ]
     for candidato in candidatos:
         if candidato.is_file():
             return candidato
-    return candidatos[0]
+    return raiz_repo / "CorazonPelican" / "assets" / "personajes" / f"{personaje}.voz.md"
 
 
 def resolver_token(cfg: ConfigServicioMente) -> str | None:
@@ -175,6 +186,12 @@ def construir_parser(env: Mapping[str, str] | None = None) -> argparse.ArgumentP
         type=Path,
         default=Path(assets_def) if assets_def else None,
         help="Directorio raíz de assets que contiene personajes/<id>.voz.md.",
+    )
+    parser.add_argument(
+        "--idioma",
+        default=_leer_env_opcional(entorno, "CORAZON_IDIOMA") or "es",
+        choices=list(IDIOMAS_ADMITIDOS),
+        help="Idioma del mundo interior (prompts y voz): es (fuente) o en. No cambia el idioma hablado al jugador.",
     )
     parser.add_argument(
         "--proveedor",
@@ -265,6 +282,7 @@ def cargar_config(
         espera_ms=ns.espera_ms,
         pausa_error_s=ns.pausa_error_s,
         una_vez=ns.una_vez,
+        idioma=ns.idioma,
     )
 
 
@@ -276,11 +294,13 @@ def construir_ciclo(
     raiz_repo: Path = RAIZ_REPO_POR_DEFECTO,
 ) -> tuple[CicloMente, ClienteMotor]:
     """Construye `ClienteMotor`, `ModeloMente` y `CicloMente` listos para ejecutar pasos."""
+    configurar_idioma(cfg.idioma)
     ruta_voz = resolver_ruta_voz(
         cfg.personaje,
         voz_path=cfg.voz_path,
         assets_dir=cfg.assets_dir,
         raiz_repo=raiz_repo,
+        idioma=cfg.idioma,
     )
     voz = cargar_voz(ruta_voz)
 
@@ -313,6 +333,15 @@ def construir_ciclo(
         registro=registro_costes,
     )
 
+    def _resolver_voz_personaje(personaje_id: str) -> str:
+        ruta_personaje = resolver_ruta_voz(
+            personaje_id,
+            assets_dir=cfg.assets_dir,
+            raiz_repo=raiz_repo,
+            idioma=cfg.idioma,
+        )
+        return cargar_voz(ruta_personaje) if ruta_personaje.is_file() else voz
+
     ciclo = CicloMente(
         cliente_motor,
         modelo_mente,
@@ -321,6 +350,7 @@ def construir_ciclo(
         telemetria=RegistroTelemetria(ruta_telemetria),
         presupuesto_tokens=presupuesto,
         registro_costes=registro_costes,
+        resolvedor_voz=None if cfg.voz_path is not None else _resolver_voz_personaje,
     )
     return ciclo, cliente_motor
 

@@ -3,10 +3,43 @@ using System.Collections.Generic;
 using System.Linq;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Perfil;
+using CorazonPelican.Core.Sensorio;
 using CorazonPelican.Core.Tiempo;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Core.Memoria
 {
+    /// <summary>Valores de valencia emocional admitidos por el contrato (<c>schemas/comun.schema.json</c>).</summary>
+    public static class ValenciasHumor
+    {
+        public const string Positivo = "positivo";
+        public const string Neutro = "neutro";
+        public const string Negativo = "negativo";
+
+        public static string? Normalizar(string? valencia)
+        {
+            if (string.IsNullOrWhiteSpace(valencia))
+            {
+                return null;
+            }
+
+            return valencia.Trim().ToLowerInvariant() switch
+            {
+                Positivo => Positivo,
+                Neutro => Neutro,
+                Negativo => Negativo,
+                _ => null,
+            };
+        }
+
+        public static string InferirDesdeGusto(string? gusto) => GustosRegalo.Normalizar(gusto) switch
+        {
+            GustosRegalo.Encanta or GustosRegalo.Gusta => Positivo,
+            GustosRegalo.NoGusta or GustosRegalo.Detesta => Negativo,
+            _ => Neutro,
+        };
+    }
+
     /// <summary>Resultado de validar y aplicar una propuesta de humor (P-9, CP-210).</summary>
     public sealed record ResultadoAplicacionHumor(
         bool Aceptada,
@@ -165,6 +198,11 @@ namespace CorazonPelican.Core.Memoria
                 }
             }
 
+            if (propuesta.Resumen is not null && propuesta.Valencia is not null && ValenciasHumor.Normalizar(propuesta.Valencia) is null)
+            {
+                return new MotivoRechazo("valencia_invalida", "humor.valencia", "la valencia del humor debe ser positivo, neutro o negativo");
+            }
+
             return null;
         }
 
@@ -220,6 +258,7 @@ namespace CorazonPelican.Core.Memoria
             {
                 Resumen = propuesta.Resumen.Trim(),
                 IntensidadInicial = intensidadAcotada,
+                Valencia = ValenciasHumor.Normalizar(propuesta.Valencia),
                 OrigenDiario = propuesta.OrigenDiario.Distinct(StringComparer.Ordinal).ToList(),
                 CreadoEn = ahora,
                 Epoca = respuesta.Epoca,
@@ -233,12 +272,138 @@ namespace CorazonPelican.Core.Memoria
                 true);
         }
 
+        /// <summary>
+        /// Registra en el diario y siembra humor determinista ante un regalo recibido con gusto conocido
+        /// (ADR-0008, CP-413), deduplicando por <see cref="SucesoObservado.Ref"/>.
+        /// </summary>
+        public static HumorVigente? AplicarReaccionRegalo(
+            EstadoPersonaje estado,
+            Observacion observacion,
+            SucesoObservado suceso,
+            ConfigHumor? config = null)
+        {
+            if (estado is null || observacion is null || suceso is null || string.IsNullOrWhiteSpace(suceso.Ref))
+            {
+                return null;
+            }
+
+            estado.SucesosHumorAplicados ??= new List<string>();
+            if (estado.SucesosHumorAplicados.Contains(suceso.Ref, StringComparer.Ordinal))
+            {
+                return ObtenerVigente(
+                    estado,
+                    new TiempoJuego
+                    {
+                        Dia = Math.Max(1, observacion.Dia),
+                        Hora = Math.Clamp(observacion.Hora, HoraJuego.InicioDia, HoraJuego.FinDia),
+                    },
+                    config,
+                    disiparSiDebil: false);
+            }
+
+            var gusto = GustosRegalo.Normalizar(suceso.Gusto);
+            var cfg = config ?? new ConfigHumor();
+            var dia = Math.Max(1, observacion.Dia);
+            var hora = Math.Clamp(observacion.Hora, HoraJuego.InicioDia, HoraJuego.FinDia);
+            var ahora = new TiempoJuego { Dia = dia, Hora = hora };
+
+            var intensidadBase = gusto switch
+            {
+                GustosRegalo.Encanta => 0.85,
+                GustosRegalo.Detesta => 0.80,
+                GustosRegalo.Gusta => 0.55,
+                GustosRegalo.NoGusta => 0.50,
+                _ => 0.0,
+            };
+
+            estado.SucesosHumorAplicados.Add(suceso.Ref);
+            if (estado.SucesosHumorAplicados.Count > 32)
+            {
+                estado.SucesosHumorAplicados.RemoveRange(0, estado.SucesosHumorAplicados.Count - 32);
+            }
+
+            var entidades = new List<string> { suceso.Ref };
+            if (!string.IsNullOrWhiteSpace(suceso.ActorRef))
+            {
+                entidades.Add(suceso.ActorRef);
+            }
+
+            var saliencia = gusto is GustosRegalo.Encanta or GustosRegalo.Detesta ? 0.92 : 0.78;
+            var descripcion = string.IsNullOrWhiteSpace(suceso.Descripcion)
+                ? TextosMotor.F("Recibiste un regalo ({0}).", gusto ?? TextosMotor.T("detalle"))
+                : suceso.Descripcion.Trim();
+            var episodio = estado.AgregarEpisodio(dia, hora, descripcion, saliencia, entidades);
+
+            if (intensidadBase <= 0.0)
+            {
+                return ObtenerVigente(estado, ahora, cfg, disiparSiDebil: false);
+            }
+
+            var intensidadAcotada = Math.Clamp(intensidadBase, 0.0, cfg.MaxIntensidad);
+            var actual = ObtenerVigente(estado, ahora, cfg, disiparSiDebil: true);
+            var valencia = ValenciasHumor.InferirDesdeGusto(gusto);
+            var reemplaza = actual is null
+                || gusto is GustosRegalo.Encanta or GustosRegalo.Detesta
+                || intensidadAcotada >= cfg.UmbralSustitucion
+                || intensidadAcotada > actual.Intensidad;
+
+            if (!reemplaza)
+            {
+                return actual;
+            }
+
+            var nombreObjeto = string.IsNullOrWhiteSpace(suceso.ObjetoNombre) ? "el regalo" : suceso.ObjetoNombre.Trim();
+            var resumen = gusto switch
+            {
+                GustosRegalo.Encanta => TextosMotor.F("agradecido e ilusionado tras recibir {0}", nombreObjeto),
+                GustosRegalo.Gusta => TextosMotor.F("contento por el detalle de {0}", nombreObjeto),
+                GustosRegalo.NoGusta => TextosMotor.F("algo incómodo tras recibir {0}", nombreObjeto),
+                GustosRegalo.Detesta => TextosMotor.F("molesto y apagado tras recibir {0}", nombreObjeto),
+                _ => TextosMotor.F("pensativo tras el regalo de {0}", nombreObjeto),
+            };
+
+            estado.Humor = new EstadoHumor
+            {
+                Resumen = resumen,
+                IntensidadInicial = intensidadAcotada,
+                Valencia = valencia,
+                OrigenDiario = new List<string> { episodio.Id },
+                CreadoEn = ahora,
+            };
+
+            return AContratoVigente(estado.Humor, intensidadAcotada);
+        }
+
+        /// <summary>
+        /// Factor determinista de atención hacia personas según el humor vigente (ADR-0008, CP-413).
+        /// Devuelve <c>1.0</c> cuando no hay humor activo o no requiere modular la saliencia social.
+        /// </summary>
+        public static double MultiplicadorSalienciaSocial(
+            EstadoPersonaje estado,
+            TiempoJuego? ahora,
+            ConfigHumor? config = null)
+        {
+            var vigente = ObtenerVigente(estado, ahora, config, disiparSiDebil: false);
+            if (vigente is null || vigente.Intensidad < 0.25)
+            {
+                return 1.0;
+            }
+
+            return ValenciasHumor.Normalizar(vigente.Valencia) switch
+            {
+                ValenciasHumor.Positivo => Math.Round(1.0 + Math.Min(0.25, vigente.Intensidad * 0.25), 4),
+                ValenciasHumor.Negativo when vigente.Intensidad >= 0.45 => Math.Round(Math.Max(0.65, 1.0 - (vigente.Intensidad * 0.30)), 4),
+                _ => 1.0,
+            };
+        }
+
         private static HumorVigente AContratoVigente(EstadoHumor humor, double intensidadActual)
             => new()
             {
                 Resumen = humor.Resumen,
                 Intensidad = Math.Round(intensidadActual, 4),
                 IntensidadInicial = Math.Round(humor.IntensidadInicial, 4),
+                Valencia = ValenciasHumor.Normalizar(humor.Valencia),
                 OrigenDiario = new List<string>(humor.OrigenDiario ?? new List<string>()),
                 CreadoEn = ClonarTiempo(humor.CreadoEn),
             };

@@ -76,6 +76,30 @@ def _extraer_entidades(pulso: dict[str, Any]) -> list[str]:
     interlocutor = pulso.get("interlocutor")
     if isinstance(interlocutor, dict) and isinstance(interlocutor.get("ref"), str):
         refs.append(interlocutor["ref"])
+    regalo = hechos.get("regalo_recibido")
+    if isinstance(regalo, dict) and isinstance(regalo.get("de"), str):
+        refs.append(regalo["de"])
+    for rel in pulso.get("relaciones") or []:
+        if isinstance(rel, dict) and isinstance(rel.get("con"), str):
+            refs.append(rel["con"])
+    return _deduplicar(refs)
+
+
+def _extraer_personas(pulso: dict[str, Any]) -> list[str]:
+    refs: list[str] = []
+    hechos = pulso.get("hechos") or {}
+    for ent in hechos.get("cerca") or []:
+        if isinstance(ent, dict) and isinstance(ent.get("ref"), str):
+            refs.append(ent["ref"])
+    interlocutor = pulso.get("interlocutor")
+    if isinstance(interlocutor, dict) and isinstance(interlocutor.get("ref"), str):
+        refs.append(interlocutor["ref"])
+    regalo = hechos.get("regalo_recibido")
+    if isinstance(regalo, dict) and isinstance(regalo.get("de"), str):
+        refs.append(regalo["de"])
+    for rel in pulso.get("relaciones") or []:
+        if isinstance(rel, dict) and isinstance(rel.get("con"), str):
+            refs.append(rel["con"])
     return _deduplicar(refs)
 
 
@@ -152,6 +176,23 @@ def estrechar_esquema(
     if "pensamiento" in props and next(iter(props)) != "pensamiento":
         esquema["properties"] = {"pensamiento": props["pensamiento"], **{k: v for k, v in props.items() if k != "pensamiento"}}
 
+    opciones_talla = (pulso.get("hechos") or {}).get("opciones_talla") or []
+    if "talla" in props:
+        permitidas = [op for op in props["talla"]["enum"] if op in opciones_talla]
+        if permitidas:
+            props["talla"]["enum"] = permitidas
+        else:
+            props.pop("talla")
+
+    formatos_hechos = (pulso.get("hechos") or {}).get("formatos_obra")
+    if isinstance(formatos_hechos, list) and "formatoObra" in defs:
+        formatos_base = list(defs["formatoObra"]["enum"])
+        formatos_permitidos = [fmt for fmt in formatos_base if fmt in formatos_hechos]
+        if formatos_permitidos:
+            defs["formatoObra"]["enum"] = formatos_permitidos
+        else:
+            props.pop("obra", None)
+
     acciones_base = list(comun_defs["accion"]["enum"])
     defs["accion"]["enum"] = _extraer_acciones(pulso, acciones_base)
     defs["idLexico"]["enum"] = _extraer_lugares(pulso)
@@ -168,6 +209,14 @@ def estrechar_esquema(
                 mem_props.pop("reflexiones", None)
             memoria_schema.pop("oneOf", None)
             memoria_schema["required"] = ["recordar"]
+
+    personas = _extraer_personas(pulso)
+    if "impresionRelacionPropuesta" in defs:
+        rel_props = defs["impresionRelacionPropuesta"].get("properties")
+        if isinstance(rel_props, dict) and "con" in rel_props:
+            rel_props["con"] = {"type": "string", "enum": personas}
+    if not personas or not defs["idEpisodio"]["enum"]:
+        props.pop("relacion", None)
 
     agenda_prop = esquema.get("properties", {}).get("agenda")
     if isinstance(agenda_prop, dict):

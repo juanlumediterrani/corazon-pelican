@@ -22,4 +22,4 @@ Mantener contratos independientes permitiría que una respuesta válida para Pyt
 
 ## Verificación
 
-[R-13](../../design.md#13-reglas-verificables). [CP-002](../../backlog/tareas/CP-002-contrato-json-schema.md), [CP-203](../../backlog/tareas/CP-203-api-motor.md), [CP-403](../../backlog/tareas/CP-403-obras-y-portafolio.md).
+[R-13](../../design.md#13-reglas-verificables). [CP-002](../../backlog/tareas/CP-002-contrato-json-schema.md), [CP-203](../../backlog/tareas/CP-203-api-motor.md), [CP-403](../../backlog/tareas/CP-403-obras-y-portafolio.md), [CP-410](../../backlog/tareas/CP-410-obras-texto-elliott.md).

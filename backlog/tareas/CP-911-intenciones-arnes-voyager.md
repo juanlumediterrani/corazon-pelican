@@ -1,7 +1,7 @@
 ---
 id: CP-911
 titulo: Intenciones propias potenciadas con un ejecutor al estilo del arnés de Stardew Voyager
-estado: dormida
+estado: hecha
 prioridad: profunda
 hito: Futuro
 depende_de: [CP-302, CP-306]
@@ -27,7 +27,9 @@ Dirección futura (GSS §14). Referencias concretas de Voyager en [notas](../../
 
 ## Criterios de aceptación
 
-- [ ] Por definir al pasar a `pendiente`.
+- [x] `RegistroHabilidadesNpc.Capacidades` delimita explícitamente qué piezas de Voyager aplican a un NPC y excluye inventario, herramientas, energía y contexto compartido con Voyager.
+- [x] `RegistroHabilidadesNpc` implementa contratos de precondición (`SV-026`, `Diagnosticar`), resolución previa antes del rechazo (`SV-028`, `ResolverPlan`) y postcondición observable (`VerificarPostcondicion`).
+- [x] `EjecutorObjetivosNpc` (`DayRunner` NPC) ejecuta objetivos priorizados con `PresupuestoObjetivosNpc` protegiendo la reserva de rutina sobre `FakeBody` / `FakeWorld` (`CatalogoYArnesTests`).
 
 ## Fuera de alcance
 

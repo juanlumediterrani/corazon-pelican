@@ -19,6 +19,8 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("actos")] public List<Acto>? Actos { get; set; }
         [JsonPropertyName("memoria")] public MemoriaPropuesta? Memoria { get; set; }
         [JsonPropertyName("humor")] public HumorPropuesto? Humor { get; set; }
+        [JsonPropertyName("relacion")] public ImpresionRelacionPropuesta? Relacion { get; set; }
+        [JsonPropertyName("talla")] public string? Talla { get; set; }
         [JsonPropertyName("obra")] public ObraPropuesta? Obra { get; set; }
         [JsonPropertyName("agenda")] public List<EstadoAgenda>? Agenda { get; set; }
     }
@@ -56,6 +58,8 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("lugar")] public string? Lugar { get; set; }
         [JsonPropertyName("cuando")] public TiempoJuego? Cuando { get; set; }
         [JsonPropertyName("motivo")] public string? Motivo { get; set; }
+        [JsonPropertyName("objeto")] public string? Objeto { get; set; }
+        [JsonPropertyName("gusto")] public string? Gusto { get; set; }
     }
 
     public sealed class MemoriaPropuesta
@@ -82,6 +86,9 @@ namespace CorazonPelican.Core.Contrato
     {
         [JsonPropertyName("formato")] public string Formato { get; set; } = "";
         [JsonPropertyName("decision")] public DecisionObra Decision { get; set; } = new();
+        [JsonPropertyName("texto")] public string? Texto { get; set; }
+        [JsonPropertyName("estado")] public string? Estado { get; set; }
+        [JsonPropertyName("intentos")] public int? Intentos { get; set; }
     }
 
     public sealed class DialogoPreparado

@@ -1,7 +1,8 @@
 ---
 id: CP-410
 titulo: Segundo personaje y obras en texto · Elliott como primera entrega de Fase 2
-estado: dormida
+estado: hecha
+fecha: 2026-12-01
 prioridad: P2
 hito: F4
 depende_de: [CP-508]
@@ -28,13 +29,17 @@ Decisión [`P-13`](../../docs/decisiones.md) (`2026-11-21`, `GSS §14.3`): la ge
 
 ## Criterios de aceptación
 
-- [ ] `PerfilValidatorTests` y `test_contrato.py`: `elliott.json` pasa la validación de esquema y reglas del motor sin añadir código específico en `CorazonPelican.Core/`.
-- [ ] `ObraTextoTests` (pytest / FakeWorld): Elliott decide una obra desde su escena, pasa la autocrítica (máx. 2 intentos), entra en el portafolio persistido (`R-10`) y puede entregarse o regalarse (`R-08`).
-- [ ] Aceptación: en partida DEV o simulación con Elliott gobernado, genera una obra de texto legible coherente con su escena y la conserva al guardar y cargar.
+- [x] `PerfilValidatorTests` y `test_contrato.py`: `elliott.json` pasa la validación de esquema y reglas del motor sin añadir código específico en `CorazonPelican.Core/`.
+- [x] `ObraTextoTests` (pytest / FakeWorld): Elliott decide una obra desde su escena, pasa la autocrítica (máx. 2 intentos), entra en el portafolio persistido (`R-10`) y puede entregarse o regalarse (`R-08`).
+- [x] Aceptación: en simulación con Elliott gobernado (`ObraTextoTests`, `test_obras_texto.py`), genera una obra de texto legible coherente con su escena y la conserva al guardar y cargar.
 
-## Pospuesta a Fase 2 (2026-11-21)
+## Cierre (2026-12-01)
 
-Pendiente del cierre de v1 (`CP-508`). Será la primera tarea en reactivarse al comenzar la Fase 2, antes del taller visual (`CP-013`, `CP-401`–`CP-406`).
+Reactivada e implementada como primera entrega de la **Fase 2** (`P-13`):
+- Datos completos de Elliott (`CorazonPelican/assets/personajes/elliott.{json,voz.md,plantillas.json}`) sin menciones a personajes en `CorazonPelican.Core/` (`ArquitecturaTests`).
+- Contrato (`schemas/{comun,obra,pulso,respuesta}.schema.json`), `GestorPortafolio`, acto `vende` a precio fijo (`apunte` 120g, `poema` 240g, `manuscrito` 420g), `ValidadorMenciones` sobre `obra.texto` (`R-15`) y módulo SMAPI `ObrasTextoModule` (`Data/Mail`, `RequestSetMail`, `cp_obras`).
+- Mente Python (`mente/obras_texto.py`, `mente/cliente_motor.py`, `mente/servicio.py`): redacción y autocrítica acotada a máx. 2 intentos y resolución dinámica de `{personaje}.voz.md`.
+- La verificación en slot DEV vivo (`cp_obras elliott` / `CorazonDev_*` 🎮) queda como comprobación opcional en partida cuando se autorice sesión con juego vivo.
 
 ## Fuera de alcance
 

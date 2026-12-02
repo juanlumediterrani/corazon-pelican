@@ -353,7 +353,7 @@ La mente decide **qué** («quiero la orilla con esta niebla»). El cuerpo decid
 
 ## 6. La Obra
 
-> **Alcance por fases (`P-13`, 2026-11-21):** la generación de obras (taller, muebles colocables y sincronización multijugador) se pospone a **Fase 2**, empezando primero por **Elliott** (obra en texto) antes de abordar los cuadros visuales de Leah. Cuando entre la venta de obras, usará precio fijo por formato y sin efectos mecánicos en v1.
+> **Alcance por fases (`P-13`, 2026-11-21):** salvo la escultura de mesa acordada en ADR-0007, la generación de obras (taller, muebles colocables y sincronización multijugador) se pospone a **Fase 2**, empezando primero por **Elliott** (obra en texto) antes de abordar los cuadros visuales de Leah. Cuando entre la venta de obras, usará precio fijo por formato y sin efectos mecánicos en v1.
 
 ### 6.1. Decisión y ejecución separadas
 
@@ -373,7 +373,7 @@ esconde dentro del propio acto.
   vendibles a un precio fijo por formato.
 * Las obras **no tienen efectos mecánicos** en v1. Inventar objetos con efecto exigiría un
   sistema de balance; queda como pregunta abierta (§14).
-* Escultura: fuera de v1 (requiere formatos y animaciones propias).
+* Escultura de mesa: entrega independiente con tres siluetas y continuidad entre días ([ADR-0007](docs/adr/0007-escultura-por-etapas.md), CP-411).
 
 ### 6.3. Portafolio
 
@@ -570,7 +570,7 @@ Cada regla entra en vigor con su guarda. Los nombres de test son previstos.
 
 ## 14. Fuera de Alcance (v1), Riesgos y Preguntas Abiertas
 
-**Fuera de alcance:** generación de obras (pospuesta a **Fase 2**, empezando primero por Elliott en texto antes del taller visual de Leah; `P-13`); escultura; obras con efectos mecánicos; cambios de rutina con efecto mecánico (`P-14`); varios habitantes simultáneos
+**Fuera de alcance:** generación de obras aparte de CP-411 (pospuesta a **Fase 2**, empezando primero por Elliott en texto antes del taller visual de Leah; `P-13`); escultura fuera de la mesa de Leah; obras con efectos mecánicos; cambios de rutina con efecto mecánico (`P-14`); varios habitantes simultáneos
 (el motor lo admite, pero v1 valida solo a Leah); conversaciones entre NPCs gobernados;
 eventos con guion propios.
 
@@ -600,6 +600,6 @@ eventos con guion propios.
 
 1. **Obras con efecto mecánico (`GSS §14.1`):** fuera de v1; se reabrirá tras la aceptación de diálogo (`CP-508`).
 2. **Venta de obras (`GSS §14.2`):** precio fijo por formato cuando entren las obras en Fase 2.
-3. **Segundo personaje (`GSS §14.3`):** **Elliott** (obra en texto); será quien inaugure la generación de obras en Fase 2 (`CP-410`), antes del taller visual de Leah.
+3. **Segundo personaje (`GSS §14.3`):** **Elliott** (obra en texto); inaugurará la línea de obras en texto (`CP-410`), antes del taller visual de Leah.
 4. **Iniciativa de conversación (`GSS §14.4`):** en v1 no inicia diálogo completo ella sola; sí puede acercarse y ejecutar `murmurar` o `gesto` según su apertura.
 5. **Cambios de rutina con efecto mecánico (`GSS §14.5`):** fuera de v1; para v2 con aviso visible, límites en el perfil y coherencia con el canon.

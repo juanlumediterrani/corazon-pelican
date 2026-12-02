@@ -501,8 +501,76 @@ namespace CorazonPelican.Core.Api
                 return;
             }
 
+            if (IntentarExtraerObraSprite(ruta, out var obraIdSprite))
+            {
+                if (metodo != "POST")
+                {
+                    await EscribirMetodoNoPermitidoAsync(res, "POST").ConfigureAwait(false);
+                    return;
+                }
+
+                var (solicitud, _, errorLectura) = await LeerJsonCuerpoAsync<SolicitudSpriteObra>(req, ct).ConfigureAwait(false);
+                if (solicitud is null)
+                {
+                    await TryEscribirJsonAsync(res, HttpStatusCode.BadRequest,
+                        new ErrorApi { Error = errorLectura ?? "Cuerpo JSON inválido para sprite de obra." }).ConfigureAwait(false);
+                    return;
+                }
+
+                try
+                {
+                    var resultadoSprite = await this.motor.ProcesarSpriteObraAsync(obraIdSprite, solicitud, ct).ConfigureAwait(false);
+                    switch (resultadoSprite.Estado)
+                    {
+                        case EstadoSpriteEndpoint.Ok:
+                            await TryEscribirJsonAsync(res, HttpStatusCode.OK, resultadoSprite.Resultado!).ConfigureAwait(false);
+                            return;
+                        case EstadoSpriteEndpoint.MundoNoCargado:
+                            await TryEscribirJsonAsync(res, HttpStatusCode.Conflict,
+                                new ErrorApi { Error = "mundo_no_cargado", MundoCargado = false }).ConfigureAwait(false);
+                            return;
+                        case EstadoSpriteEndpoint.ConflictoEpoca:
+                            await TryEscribirJsonAsync(res, HttpStatusCode.Conflict,
+                                new ErrorApi { Error = "epoca_obsoleta", Epoca = resultadoSprite.EpocaActual, MundoCargado = true }).ConfigureAwait(false);
+                            return;
+                        case EstadoSpriteEndpoint.NoEncontrado:
+                            await TryEscribirJsonAsync(res, HttpStatusCode.NotFound, resultadoSprite.Resultado!).ConfigureAwait(false);
+                            return;
+                        default:
+                            await TryEscribirJsonAsync(res, HttpStatusCode.BadRequest, resultadoSprite.Resultado!).ConfigureAwait(false);
+                            return;
+                    }
+                }
+                catch (TimeoutException ex)
+                {
+                    await TryEscribirJsonAsync(res, HttpStatusCode.GatewayTimeout,
+                        new ErrorApi { Error = ex.Message }).ConfigureAwait(false);
+                    return;
+                }
+            }
+
             await TryEscribirJsonAsync(res, HttpStatusCode.NotFound,
                 new ErrorApi { Error = $"Ruta no encontrada: {metodo} {ruta}" }).ConfigureAwait(false);
+        }
+
+        private static bool IntentarExtraerObraSprite(string ruta, out string obraId)
+        {
+            obraId = string.Empty;
+            var prefijo = $"{RutaBase}/obras/";
+            const string sufijo = "/sprite";
+            if (!ruta.StartsWith(prefijo, StringComparison.Ordinal) || !ruta.EndsWith(sufijo, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var medio = ruta.Substring(prefijo.Length, ruta.Length - prefijo.Length - sufijo.Length);
+            if (string.IsNullOrWhiteSpace(medio) || medio.Contains('/'))
+            {
+                return false;
+            }
+
+            obraId = Uri.UnescapeDataString(medio).Trim();
+            return !string.IsNullOrEmpty(obraId);
         }
 
         private static async Task ResponderRecursoAsync<T>(HttpListenerResponse res, ResultadoConsultaRecurso<T> consulta, string personaje)

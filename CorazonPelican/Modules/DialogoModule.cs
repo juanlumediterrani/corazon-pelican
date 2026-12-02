@@ -13,6 +13,7 @@ using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Menus;
+using CorazonPelican.Core.Idioma;
 
 namespace CorazonPelican.Modules
 {
@@ -47,6 +48,16 @@ namespace CorazonPelican.Modules
             public string Ubicacion { get; init; } = "";
             public long? PulsoId { get; init; }
             public long TargetPlayerId { get; init; }
+        }
+
+        private sealed class EstadoCapturaRegalo
+        {
+            public string PersonajeId { get; init; } = "";
+            public string NpcName { get; init; } = "";
+            public Farmer Giver { get; init; } = null!;
+            public string? ObjetoId { get; init; }
+            public string ObjetoNombre { get; init; } = "";
+            public string Gusto { get; init; } = GustosRegalo.Neutral;
         }
 
         public string Nombre => "Dialogo";
@@ -253,6 +264,7 @@ namespace CorazonPelican.Modules
             this.turnosActivos.Clear();
             this.clienteUltimoPorNpc.Clear();
             this.idiomaClientePreferido = null;
+            ObservadorJuego.LimpiarRegalosRegistrados();
         }
 
         private void OnModMessageReceived(object? sender, ModMessageReceivedEventArgs e)
@@ -328,6 +340,80 @@ namespace CorazonPelican.Modules
                         ProtocoloMultijugador.SerializarUltimoMensaje(dia, mensajePersistir);
                 }
 
+                return;
+            }
+
+            if (Context.IsMainPlayer && e.Type == ProtocoloMultijugador.MsgRegaloIniciar)
+            {
+                var solicitud = e.ReadAs<RegaloSolicitudRemota>();
+                if (solicitud is null
+                    || string.IsNullOrWhiteSpace(solicitud.NpcName)
+                    || string.IsNullOrWhiteSpace(solicitud.ObjetoNombre)
+                    || !this.context.MotorActivoEnPartida)
+                {
+                    return;
+                }
+
+                if (!this.TryResolverPersonajeGobernado(solicitud.NpcName, out var personajeId)
+                    || !this.context.MotoresHabitante.TryGetValue(personajeId, out var motor))
+                {
+                    return;
+                }
+
+                var npc = Game1.getCharacterFromName(motor.Perfil.Npc);
+                var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                var gusto = GustosRegalo.Normalizar(solicitud.Gusto) ?? GustosRegalo.Neutral;
+                ObservadorJuego.RegistrarRegaloRecibido(
+                    dia,
+                    motor.Perfil.Npc,
+                    e.FromPlayerID,
+                    solicitud.ObjetoId,
+                    solicitud.ObjetoNombre,
+                    gusto);
+
+                var obs = this.ObtenerObservacionParaNpc(personajeId, motor, npc);
+                var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
+                var interlocutorRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(e.FromPlayerID);
+                var interlocutorNombre = string.IsNullOrWhiteSpace(solicitud.FarmerName) ? "granjero" : solicitud.FarmerName;
+                this.SuscribirResultadoDialogoSiFalta(personajeId, motor);
+
+                var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
+                var reaccion = motor.IniciarTurnoRegalo(
+                    obs,
+                    interlocutorRef,
+                    interlocutorNombre,
+                    solicitud.ObjetoId,
+                    solicitud.ObjetoNombre,
+                    gusto,
+                    ahoraMs,
+                    reaccionMs: 0,
+                    enEvento: enEvento,
+                    valleyTalkActivo: this.EstaValleyTalkActivo(personajeId, motor.Perfil.Npc));
+
+                if (!string.IsNullOrWhiteSpace(reaccion.FraseAnticipada))
+                {
+                    this.context.Helper.Multiplayer.SendMessage(
+                        new DialogoResultadoRemoto
+                        {
+                            NpcName = motor.Perfil.Npc,
+                            Tipo = "frase",
+                            Frase = reaccion.FraseAnticipada,
+                        },
+                        ProtocoloMultijugador.MsgDialogoResultado,
+                        new[] { this.context.Manifest.UniqueID },
+                        new[] { e.FromPlayerID });
+                    return;
+                }
+
+                this.turnosActivos[personajeId] = new TurnoEnVivo
+                {
+                    PersonajeId = personajeId,
+                    NpcName = motor.Perfil.Npc,
+                    InterlocutorRef = interlocutorRef,
+                    Ubicacion = npc?.currentLocation?.NameOrUniqueName ?? string.Empty,
+                    PulsoId = reaccion.Pulso?.Id,
+                    TargetPlayerId = e.FromPlayerID,
+                };
                 return;
             }
 
@@ -511,8 +597,25 @@ namespace CorazonPelican.Modules
             this.harmony.Patch(
                 original: metodoCheckAction,
                 prefix: new HarmonyMethod(typeof(DialogoModule), nameof(PrefixCheckAction)));
+
+            var metodoReceiveGift = AccessTools.Method(
+                typeof(NPC),
+                nameof(NPC.receiveGift),
+                new[] { typeof(StardewValley.Object), typeof(Farmer), typeof(bool), typeof(float), typeof(bool) });
+            if (metodoReceiveGift is not null)
+            {
+                this.harmony.Patch(
+                    original: metodoReceiveGift,
+                    prefix: new HarmonyMethod(typeof(DialogoModule), nameof(PrefixReceiveGift)),
+                    postfix: new HarmonyMethod(typeof(DialogoModule), nameof(PostfixReceiveGift)));
+                this.context.Monitor.Log("[DialogoModule] Parches sobre NPC.checkAction y NPC.receiveGift registrados.", LogLevel.Trace);
+            }
+            else
+            {
+                this.context.Monitor.Log("[DialogoModule] Prefijo sobre NPC.checkAction registrado (receiveGift no localizado).", LogLevel.Warn);
+            }
+
             this.parchesAplicados = true;
-            this.context.Monitor.Log("[DialogoModule] Prefijo sobre NPC.checkAction registrado.", LogLevel.Trace);
         }
 
         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
@@ -646,7 +749,31 @@ namespace CorazonPelican.Modules
                 return;
             }
 
-            this.context.Monitor.Log("[Dialogo] Uso: cp_dialogo estado | cp_dialogo simular_respuesta <texto> | cp_dialogo texto_libre | cp_dialogo hablar [npc]", LogLevel.Warn);
+            if (sub == "regalar" && args.Length >= 2)
+            {
+                var objetivo = args[1];
+                var npc = Game1.getCharacterFromName(objetivo);
+                if (npc is null || Game1.player is null)
+                {
+                    this.context.Monitor.Log($"[Dialogo] NPC '{objetivo}' no encontrado.", LogLevel.Warn);
+                    return;
+                }
+
+                var itemId = args.Length >= 3 ? args[2] : Game1.player.ActiveObject?.QualifiedItemId;
+                if (string.IsNullOrWhiteSpace(itemId))
+                {
+                    this.context.Monitor.Log("[Dialogo] Indica itemId o sostén un objeto en la mano.", LogLevel.Warn);
+                    return;
+                }
+
+                var ok = this.IntentarEntregarRegaloDesdeOpcion(npc, Game1.player, itemId);
+                this.context.Monitor.Log(
+                    ok ? $"[Dialogo] Regalo '{itemId}' entregado a {npc.Name}." : $"[Dialogo] No se pudo entregar '{itemId}' a {npc.Name}.",
+                    ok ? LogLevel.Info : LogLevel.Warn);
+                return;
+            }
+
+            this.context.Monitor.Log("[Dialogo] Uso: cp_dialogo estado | cp_dialogo simular_respuesta <texto> | cp_dialogo texto_libre | cp_dialogo hablar [npc] | cp_dialogo regalar <npc> [itemId]", LogLevel.Warn);
         }
 
         private bool EstaValleyTalkActivo(string personajeId, string npcName)
@@ -860,7 +987,7 @@ namespace CorazonPelican.Modules
             }
 
             Game1.activeClickableMenu = new MenuTextoLibre(
-                $"¿Qué quieres decirle a {npcName}?",
+                TextosMotor.F("¿Qué quieres decirle a {0}?", npcName),
                 texto =>
                 {
                     var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
@@ -1092,7 +1219,27 @@ namespace CorazonPelican.Modules
 
             if (instantaneo.Modo == ModoDialogoInstantaneo.Pregunta && instantaneo.Opciones is { Count: >= 2 } opciones)
             {
-                var respuestas = opciones
+                var opcionesEfectivas = opciones.ToList();
+                if (Context.IsMainPlayer
+                    && who.IsLocalPlayer
+                    && motor is not null
+                    && opcionesEfectivas.Count < GeneradorOpcionesJugador.MaxOpcionesConcretas
+                    && PuedeEntregarRegaloOrdinario(npc, who))
+                {
+                    var opcionRegalo = this.ConstruirOpcionesParaJugadorEnVivo(motor, who)
+                        .FirstOrDefault(o => string.Equals(o.Categoria, "regalar", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(o.ItemId));
+                    if (opcionRegalo is not null)
+                    {
+                        opcionesEfectivas.Add(new OpcionDialogoPreparado
+                        {
+                            Id = opcionRegalo.Id,
+                            Texto = opcionRegalo.Etiqueta,
+                            Respuesta = string.Empty,
+                        });
+                    }
+                }
+
+                var respuestas = opcionesEfectivas
                     .Select(o => new Response(o.Id, o.Texto))
                     .ToArray();
                 var loc = location ?? npc.currentLocation ?? Game1.currentLocation;
@@ -1102,20 +1249,29 @@ namespace CorazonPelican.Modules
                 }
 
                 MarcarDialogoActivo(npc, true);
-                var opcionesCopia = opciones.ToList();
                 loc.createQuestionDialogue(
                     instantaneo.Texto,
                     respuestas,
                     (whoPicker, answerKey) =>
                     {
-                        var elegida = opcionesCopia.FirstOrDefault(o =>
+                        var picker = whoPicker ?? who;
+                        if (answerKey.StartsWith("regalar:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var itemId = answerKey.Substring("regalar:".Length);
+                            if (this.IntentarEntregarRegaloDesdeOpcion(npc, picker, itemId))
+                            {
+                                return;
+                            }
+                        }
+
+                        var elegida = opcionesEfectivas.FirstOrDefault(o =>
                             string.Equals(o.Id, answerKey, StringComparison.OrdinalIgnoreCase))
-                            ?? opcionesCopia[0];
+                            ?? opcionesEfectivas[0];
 
                         this.RegistrarConsumoLocalYRemoto(
                             npc,
                             motor,
-                            whoPicker ?? who,
+                            picker,
                             diaActual,
                             opcionId: elegida.Id,
                             ultimoMensaje: elegida.Respuesta);
@@ -1131,6 +1287,334 @@ namespace CorazonPelican.Modules
             }
 
             return false;
+        }
+
+        private bool TryResolverPersonajeGobernado(string? npcName, out string personajeId)
+        {
+            personajeId = string.Empty;
+            if (this.context is null || string.IsNullOrWhiteSpace(npcName))
+            {
+                return false;
+            }
+
+            foreach (var (id, perfil) in this.context.PersonajesGobernados)
+            {
+                if (string.Equals(perfil.Npc, npcName, StringComparison.Ordinal))
+                {
+                    personajeId = id;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Observacion ObtenerObservacionParaNpc(string personajeId, MotorHabitante motor, NPC? npc)
+            => this.context?.ProveedorObservacion?.Invoke(personajeId)
+                ?? (npc is not null ? new ObservadorJuego().Observar(npc, npc.currentLocation) : null)
+                ?? motor.UltimaObservacion
+                ?? new Observacion(
+                    Math.Max(1, Game1.Date?.TotalDays ?? 1),
+                    Game1.timeOfDay,
+                    npc?.currentLocation?.NameOrUniqueName ?? string.Empty,
+                    npc?.TilePoint.X ?? 0,
+                    npc?.TilePoint.Y ?? 0,
+                    1.0,
+                    "soleado",
+                    Array.Empty<EntidadObservada>());
+
+        private static string MapearGustoRegalo(int tasteCode) => tasteCode switch
+        {
+            NPC.gift_taste_love => GustosRegalo.Encanta,
+            NPC.gift_taste_like => GustosRegalo.Gusta,
+            NPC.gift_taste_dislike => GustosRegalo.NoGusta,
+            NPC.gift_taste_hate => GustosRegalo.Detesta,
+            _ => GustosRegalo.Neutral,
+        };
+
+        private static bool PuedeEntregarRegaloOrdinario(NPC npc, Farmer who)
+        {
+            if (npc is null || who is null || !npc.CanReceiveGifts())
+            {
+                return false;
+            }
+
+            if (who.friendshipData.TryGetValue(npc.Name, out var amistad))
+            {
+                if (amistad.IsDivorced() || amistad.GiftsToday >= 1)
+                {
+                    return false;
+                }
+
+                if (amistad.GiftsThisWeek >= 2 && who.spouse != npc.Name && !npc.isBirthday())
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Entrega un objeto real del inventario desde una opción <c>regalar:&lt;itemId&gt;</c> activando el ciclo de regalo (CP-413).</summary>
+        public bool IntentarEntregarRegaloDesdeOpcion(NPC npc, Farmer who, string itemId)
+        {
+            if (this.context is null || !Context.IsWorldReady || npc is null || who is null || string.IsNullOrWhiteSpace(itemId))
+            {
+                return false;
+            }
+
+            if (!npc.CanReceiveGifts())
+            {
+                return false;
+            }
+
+            if (!who.friendshipData.TryGetValue(npc.Name, out var amistad))
+            {
+                amistad = new Friendship(0);
+                who.friendshipData.Add(npc.Name, amistad);
+            }
+
+            var esTeEstelar = string.Equals(itemId, "(O)StardropTea", StringComparison.OrdinalIgnoreCase);
+            if (amistad.IsDivorced())
+            {
+                return false;
+            }
+
+            if (amistad.GiftsToday >= 1 && !esTeEstelar)
+            {
+                return false;
+            }
+
+            if (amistad.GiftsThisWeek >= 2 && who.spouse != npc.Name && !npc.isBirthday() && !esTeEstelar)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < who.Items.Count; i++)
+            {
+                if (who.Items[i] is StardewValley.Object obj
+                    && obj.Stack > 0
+                    && string.Equals(obj.QualifiedItemId, itemId, StringComparison.Ordinal)
+                    && obj.canBeGivenAsGift())
+                {
+                    var copia = (StardewValley.Object)obj.getOne();
+                    if (obj.Stack <= 1)
+                    {
+                        who.Items[i] = null;
+                    }
+                    else
+                    {
+                        obj.Stack--;
+                    }
+
+                    npc.receiveGift(copia, who, updateGiftLimitInfo: !esTeEstelar, friendshipChangeMultiplier: 1f, showResponse: true);
+                    npc.faceTowardFarmerForPeriod(4000, 3, faceAway: false, who);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool PrefixReceiveGift(
+            NPC __instance,
+            StardewValley.Object o,
+            Farmer giver,
+            ref bool showResponse,
+            out EstadoCapturaRegalo? __state)
+        {
+            __state = null;
+            try
+            {
+                var instancia = instanciaActiva;
+                if (instancia?.context is null || !Context.IsWorldReady || __instance is null || o is null || giver is null)
+                {
+                    return true;
+                }
+
+                if (!instancia.context.EstaActivo || (Context.IsMainPlayer && !instancia.context.MotorActivoEnPartida))
+                {
+                    return true;
+                }
+
+                if (!instancia.TryResolverPersonajeGobernado(__instance.Name, out var personajeId))
+                {
+                    return true;
+                }
+
+                var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
+                bool interceptar;
+                if (Context.IsMainPlayer)
+                {
+                    if (!instancia.context.MotoresHabitante.TryGetValue(personajeId, out var motor))
+                    {
+                        return true;
+                    }
+
+                    interceptar = GestorDialogo.EvaluarIntercepcion(new ContextoIntercepcionDialogo(
+                        motor.MenteHabilitada && instancia.context.Config.MenteHabilitada,
+                        motor.EstaMenteCaida,
+                        enEvento,
+                        instancia.EstaValleyTalkActivo(personajeId, __instance.Name))).Interceptar;
+                }
+                else
+                {
+                    if (!giver.IsLocalPlayer)
+                    {
+                        return true;
+                    }
+
+                    interceptar = GestorDialogo.EvaluarIntercepcion(new ContextoIntercepcionDialogo(
+                        instancia.context.Config.MenteHabilitada,
+                        MenteCaida: false,
+                        enEvento,
+                        instancia.EstaValleyTalkActivo(personajeId, __instance.Name))).Interceptar;
+                }
+
+                if (!interceptar)
+                {
+                    return true;
+                }
+
+                var tasteCode = __instance.getGiftTasteForThisItem(o);
+                var gusto = MapearGustoRegalo(tasteCode);
+                var objetoNombre = string.IsNullOrWhiteSpace(o.DisplayName) ? o.Name : o.DisplayName;
+                var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                ObservadorJuego.RegistrarRegaloRecibido(
+                    dia,
+                    __instance.Name,
+                    giver.UniqueMultiplayerID,
+                    o.QualifiedItemId,
+                    objetoNombre,
+                    gusto);
+
+                showResponse = false;
+                __state = new EstadoCapturaRegalo
+                {
+                    PersonajeId = personajeId,
+                    NpcName = __instance.Name,
+                    Giver = giver,
+                    ObjetoId = o.QualifiedItemId,
+                    ObjetoNombre = objetoNombre,
+                    Gusto = gusto,
+                };
+            }
+            catch (Exception ex)
+            {
+                instanciaActiva?.context?.Monitor.Log($"[DialogoModule] Error en PrefixReceiveGift: {ex.Message}", LogLevel.Trace);
+            }
+
+            return true;
+        }
+
+        private static void PostfixReceiveGift(NPC __instance, EstadoCapturaRegalo? __state)
+        {
+            if (__state is null || __instance is null)
+            {
+                return;
+            }
+
+            try
+            {
+                instanciaActiva?.IniciarReaccionRegaloEnVivo(__instance, __state);
+            }
+            catch (Exception ex)
+            {
+                instanciaActiva?.context?.Monitor.Log($"[DialogoModule] Error en PostfixReceiveGift: {ex.Message}", LogLevel.Trace);
+            }
+        }
+
+        private void IniciarReaccionRegaloEnVivo(NPC npc, EstadoCapturaRegalo captura)
+        {
+            if (this.context is null)
+            {
+                return;
+            }
+
+            if (!Context.IsMainPlayer)
+            {
+                if (captura.Giver.IsLocalPlayer)
+                {
+                    this.context.Helper.Multiplayer.SendMessage(
+                        new RegaloSolicitudRemota
+                        {
+                            NpcName = captura.NpcName,
+                            FarmerName = captura.Giver.Name,
+                            ObjetoId = captura.ObjetoId ?? string.Empty,
+                            ObjetoNombre = captura.ObjetoNombre,
+                            Gusto = captura.Gusto,
+                        },
+                        ProtocoloMultijugador.MsgRegaloIniciar,
+                        new[] { this.context.Manifest.UniqueID },
+                        new[] { Game1.MasterPlayer.UniqueMultiplayerID });
+                }
+
+                return;
+            }
+
+            if (!this.context.MotoresHabitante.TryGetValue(captura.PersonajeId, out var motor))
+            {
+                return;
+            }
+
+            var obs = this.ObtenerObservacionParaNpc(captura.PersonajeId, motor, npc);
+            var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
+            var giverRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(captura.Giver.UniqueMultiplayerID);
+            this.SuscribirResultadoDialogoSiFalta(captura.PersonajeId, motor);
+
+            var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
+            var reaccion = motor.IniciarTurnoRegalo(
+                obs,
+                giverRef,
+                captura.Giver.Name,
+                captura.ObjetoId,
+                captura.ObjetoNombre,
+                captura.Gusto,
+                ahoraMs,
+                reaccionMs: 0,
+                enEvento: enEvento,
+                valleyTalkActivo: this.EstaValleyTalkActivo(captura.PersonajeId, captura.NpcName));
+
+            var textoMostrar = !string.IsNullOrWhiteSpace(reaccion.FraseAnticipada) ? reaccion.FraseAnticipada : reaccion.LineaBreve;
+            if (captura.Giver.IsLocalPlayer)
+            {
+                if (reaccion.EmoteCodigo > 0)
+                {
+                    npc.doEmote(reaccion.EmoteCodigo);
+                }
+
+                npc.CurrentDialogue.Clear();
+                npc.CurrentDialogue.Push(new Dialogue(npc, null, textoMostrar));
+                MarcarDialogoActivo(npc, true);
+                Game1.drawDialogue(npc);
+            }
+            else if (!string.IsNullOrWhiteSpace(reaccion.FraseAnticipada))
+            {
+                this.context.Helper.Multiplayer.SendMessage(
+                    new DialogoResultadoRemoto
+                    {
+                        NpcName = captura.NpcName,
+                        Tipo = "frase",
+                        Frase = reaccion.FraseAnticipada,
+                    },
+                    ProtocoloMultijugador.MsgDialogoResultado,
+                    new[] { this.context.Manifest.UniqueID },
+                    new[] { captura.Giver.UniqueMultiplayerID });
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(reaccion.FraseAnticipada))
+            {
+                this.turnosActivos[captura.PersonajeId] = new TurnoEnVivo
+                {
+                    PersonajeId = captura.PersonajeId,
+                    NpcName = captura.NpcName,
+                    InterlocutorRef = giverRef,
+                    Ubicacion = npc.currentLocation?.NameOrUniqueName ?? string.Empty,
+                    PulsoId = reaccion.Pulso?.Id,
+                    TargetPlayerId = captura.Giver.UniqueMultiplayerID,
+                };
+            }
         }
 
         private void RegistrarConsumoLocalYRemoto(

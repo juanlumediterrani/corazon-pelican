@@ -1,7 +1,7 @@
 # Contrato de Interoperabilidad · `Corazón Pelican ↔ Pelican 4Ever`
 
 * **Estado:** Vigente (`EST-001` v1.2)
-* **Última actualización:** 2026-11-26
+* **Última actualización:** 2026-12-01
 * **Propietario:** Corazón Pelican (`repo_id="corazon-pelican"`) · Contraparte en `MCP Pelican`: `Pelican 4Ever` (`docs/host-api.md`, `ADR-0001`, `ADR-0002`, `ADR-0013`)
 
 ---
@@ -32,21 +32,24 @@ Cuando `CorazonConfig.PelicanApiUrl` está configurado (`CorazonPelican.Core/Con
 
 - `ReclamacionNpc.ClaveControlModData = "CorazonPelican.Control"` se escribe en `NPC.modData` con `<motivo>@<timeOfDay>` mientras `Corazón Pelican` gobierna un habitante (junto con `ignoreScheduleToday = true` y gestión de `PathFindController` sin teletransporte visible).
 - `CuerpoNpc` coordina movimientos, pausas y devolución de control sin destruir `NPC.Schedule`.
-- En entornos headless/servidor (`Pelican 4Ever` / `HeadlessEventGuard`), el anfitrión ejecuta el bucle autoritativo (`HabitanteModule`, `PersistenciaModule`) mientras los farmhands reciben estado vía mensajes SMAPI.
+- `TallaModule.PrefijoModDataUbicacion = "CorazonPelican.Talla/"` (`GameLocation.modData["CorazonPelican.Talla/<personajeId>"]`, `ADR-0007`): el anfitrión publica únicamente el índice de celda visible (`0..8`) del atlas `assets/esculturas/tallas.png` sobre la ubicación de la mesa para renderizado en host y *farmhands*, mientras la pieza real persiste en `EstadoPartida` (cubierta por `RegisterPreSaveHook`).
+- En entornos headless/servidor (`Pelican 4Ever` / `HeadlessEventGuard`), el anfitrión ejecuta el bucle autoritativo (`HabitanteModule`, `PersistenciaModule`, `TallaModule`) mientras los farmhands reciben estado vía mensajes SMAPI.
 
 ---
 
 ## 4. Protocolo Multijugador de Diálogo y Prórroga por Carta
 
-Definido en `CorazonPelican.Core/Dialogo/ProtocoloMultijugador.cs` para `DialogoModule` y `CorreoProrrogaModule`:
+Definido en `CorazonPelican.Core/Dialogo/ProtocoloMultijugador.cs` y `CorazonPelican/Modules/{DialogoModule,CorreoProrrogaModule}.cs`:
 - **Claves en `modData`:** `CorazonPelican.DialogoPreparado`, prefijo `CorazonPelican.DialogoUltimo.<playerId>` y `CorazonPelican.DialogoActivo`.
-- **Mensajes de diálogo libre:** `CorazonPelican.Dialogo.Iniciar`, `CorazonPelican.Dialogo.Resultado`, `CorazonPelican.Dialogo.Consumido`, `CorazonPelican.Dialogo.EntregarIniciativa`, `CorazonPelican.Dialogo.ClienteIdioma`.
+- **Mensajes de diálogo libre y regalos:** `CorazonPelican.Dialogo.Iniciar`, `CorazonPelican.Dialogo.Resultado`, `CorazonPelican.Dialogo.Consumido`, `CorazonPelican.Dialogo.EntregarIniciativa`, `CorazonPelican.Dialogo.ClienteIdioma`, `CorazonPelican.Regalo.Iniciar` (`ADR-0008`, `CP-413`).
 - **Mensajes de prórroga por carta:** `CorazonPelican.Prorroga.SincronizarMail`, `CorazonPelican.Prorroga.AbrirCarta`, `CorazonPelican.Prorroga.MostrarPregunta`, `CorazonPelican.Prorroga.ResponderCarta`, `CorazonPelican.Prorroga.InvalidarMail`.
+- **Entrega por carta de obras en texto (`ObrasTextoModule`, `CP-410`):** `ObrasTextoModule.PrefijoMailObraTexto = "CorazonPelican.ObraTexto."` inyecta entradas en `Data/Mail` y entrega cartas mediante `RequestSetMail` (cobrando precio fijo vía `SetIndividualMoney` en `vende`, sin tocar dinero en `regala`).
+- **Obras visuales y portafolio (`ObrasModule`, `CP-403`, `CP-405`):** `ObrasModule.PrefijoMuebleObra = "CorazonPelican.Obra."` inyecta cuadros terminados en `Data/Furniture` y `Mods/CorazonPelican/Obras/<obraId>` reconstruidos desde `ObraPortafolio.PngBase64` tras recibir `POST /api/v1/obras/{obra_id}/sprite` (`ApiMotor.ProcesarSpriteObraAsync`). `cp_preparar_desinstalacion confirmar` exporta PNG+JSON a `~/Documentos/Niu D'Ocells/produccio/exportaciones/` y sustituye muebles por cuadros vanilla (`1280` / `1282`).
 - Invariante de frontera: este protocolo transporta estado y texto entre cliente y anfitrión dentro de Stardew; no mezcla canales de pensamiento de `mente/` entre jugadores.
 
 ---
 
 ## 5. Pruebas de Referencia y *Write-Back*
 
-- Cualquier cambio en `IPelicanApi`, `IntegracionPelicanModule`, `ConversorSucesosPelican` o `ProtocoloMultijugador` obliga a revisar compatibilidad con `Pelican4Ever` (`read_contract("pelican4ever", "host-api")` en `MCP Pelican`) y actualizar este documento en el mismo commit.
-- Suite de referencia: `dotnet test CorazonPelican.sln -p:EnableModDeploy=false -p:EnableModZip=false` (`SucesosPelicanTests`, `ProtocoloMultijugador`, `DegradacionVanillaTests`, `LimpiezaControlCP610Tests`, `NightHoldArranqueTests`).
+- Cualquier cambio en `IPelicanApi`, `IntegracionPelicanModule`, `ConversorSucesosPelican`, `TallaModule`, `ObrasTextoModule`, `ObrasModule` o `ProtocoloMultijugador` obliga a revisar compatibilidad con `Pelican4Ever` (`read_contract("pelican4ever", "host-api")` en `MCP Pelican`) y actualizar este documento en el mismo commit.
+- Suite de referencia: `dotnet test CorazonPelican.sln -p:EnableModDeploy=false -p:EnableModZip=false` (`SucesosPelicanTests`, `ProtocoloMultijugador`, `DegradacionVanillaTests`, `LimpiezaControlCP610Tests`, `NightHoldArranqueTests`, `TallaMesaTests`, `ObraTextoTests`, `ObrasVisualesTests`, `RegalosHumorRelacionTests`, `BrainContractTests`).

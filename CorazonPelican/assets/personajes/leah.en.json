@@ -1,0 +1,381 @@
+{
+  "id": "leah",
+  "npc": "Leah",
+  "rasgos": {
+    "luz": 2.0,
+    "agua": 1.8,
+    "madera": 1.5,
+    "color": 1.6,
+    "persona": 0.8,
+    "maquinaria": 0.3
+  },
+  "umbrales": {
+    "foco": 0.7,
+    "mencion": 0.4,
+    "periferia": 0.15,
+    "pico": 0.85,
+    "deriva": 4.5,
+    "deriva_semivida_min": 4,
+    "histeresis": 0.02
+  },
+  "refractario": {
+    "subida": 0.5,
+    "semivida_s": 30
+  },
+  "presupuesto": {
+    "vanilla": {
+      "pulsos_por_dia_juego": 12,
+      "reservados_cadenas": 2,
+      "extra_compromisos": 1
+    },
+    "pelican": {
+      "pulsos_por_dia_juego": 12,
+      "reservados_cadenas": 2,
+      "extra_compromisos": 1
+    }
+  },
+  "lexico": {
+    "lugares": [
+      {
+        "id": "tu_casa",
+        "ubicacion": "LeahHouse",
+        "area": [
+          8,
+          5,
+          1,
+          1
+        ],
+        "prosa": "your house"
+      },
+      {
+        "id": "mesa_de_esculpir",
+        "ubicacion": "LeahHouse",
+        "area": [
+          3,
+          7,
+          1,
+          1
+        ],
+        "prosa": "your sculpting table"
+      },
+      {
+        "id": "claro_del_bosque",
+        "ubicacion": "Forest",
+        "area": [
+          33,
+          25,
+          1,
+          1
+        ],
+        "prosa": "the forest clearing where you draw in spring"
+      },
+      {
+        "id": "playa",
+        "ubicacion": "Beach",
+        "area": [
+          72,
+          18,
+          1,
+          1
+        ],
+        "prosa": "the beach, by the rocks"
+      },
+      {
+        "id": "plaza",
+        "ubicacion": "Town",
+        "area": [
+          86,
+          66,
+          1,
+          1
+        ],
+        "prosa": "the town square"
+      },
+      {
+        "id": "saloon",
+        "ubicacion": "Saloon",
+        "area": [
+          2,
+          20,
+          1,
+          1
+        ],
+        "prosa": "the Saloon"
+      },
+      {
+        "id": "tienda_de_pierre",
+        "ubicacion": "SeedShop",
+        "area": [
+          11,
+          23,
+          1,
+          1
+        ],
+        "prosa": "Pierre's shop"
+      },
+      {
+        "id": "pasarela_lago",
+        "ubicacion": "Mountain",
+        "area": [
+          57,
+          26,
+          1,
+          5
+        ],
+        "prosa": "the wooden walkway by the lake",
+        "sentable": true
+      },
+      {
+        "id": "orilla_norte",
+        "ubicacion": "Mountain",
+        "area": [
+          64,
+          14,
+          3,
+          1
+        ],
+        "prosa": "the north shore of the lake"
+      }
+    ]
+  },
+  "plantillas": "assets/personajes/leah.en.plantillas.json",
+  "apertura": [
+    {
+      "desde_corazones": 0,
+      "ensenar": false,
+      "encargos": false,
+      "regalar": false
+    },
+    {
+      "desde_corazones": 3,
+      "ensenar": true,
+      "encargos": true,
+      "regalar": false
+    },
+    {
+      "desde_corazones": 6,
+      "ensenar": true,
+      "encargos": true,
+      "regalar": false
+    },
+    {
+      "desde_corazones": 9,
+      "ensenar": true,
+      "encargos": true,
+      "regalar": true
+    }
+  ],
+  "voz": "assets/personajes/leah.en.voz.md",
+  "rubrica_caracter": "docs/rubrica-caracter.md",
+  "acciones": [
+    "ir_a",
+    "sentarse",
+    "mirar",
+    "levantar_la_vista",
+    "dibujar",
+    "guardar_cuaderno",
+    "gesto",
+    "murmurar",
+    "esperar",
+    "volver_a_rutina"
+  ],
+  "mesa_talla": "mesa_de_esculpir",
+  "frames_talla": [
+    16,
+    17,
+    18,
+    19
+  ],
+  "formatos_obra": [
+    "boceto",
+    "cuadro_pequeno",
+    "cuadro_mediano"
+  ],
+  "rutina": {
+    "por_defecto": {
+      "contexto": [],
+      "omitir_si_ya_penso": true,
+      "cambios": []
+    },
+    "anotaciones": [
+      {
+        "id": "despertar",
+        "forma": "cadena"
+      },
+      {
+        "id": "acostarse",
+        "forma": "cadena"
+      },
+      {
+        "id": "esculpir",
+        "si": {
+          "animacion": "leah_sculpt"
+        },
+        "contexto": [
+          "obra_en_curso",
+          "luz"
+        ],
+        "cambios": [
+          "mover"
+        ]
+      },
+      {
+        "id": "dibujar_fuera",
+        "si": {
+          "animacion": "leah_draw"
+        },
+        "contexto": [
+          "luz",
+          "obra_en_curso"
+        ],
+        "cambios": [
+          "saltar",
+          "sustituir"
+        ]
+      },
+      {
+        "id": "saloon",
+        "si": {
+          "ubicacion": "Saloon"
+        },
+        "contexto": [
+          "personas_cerca"
+        ],
+        "omitir_si_ya_penso": false,
+        "cambios": [
+          "saltar",
+          "sustituir"
+        ],
+        "limites": {
+          "max_por_semana": 1,
+          "nunca": [
+            "festival"
+          ]
+        }
+      },
+      {
+        "id": "volver_a_casa",
+        "si": {
+          "ubicacion": "LeahHouse",
+          "desde_hora": 1700,
+          "hasta_hora": 2000
+        },
+        "contexto": [
+          "obra_en_curso",
+          "compromisos"
+        ]
+      }
+    ]
+  },
+  "humor": {
+    "semivida_dias": 2.5,
+    "max_intensidad": 0.85,
+    "umbral_disipacion": 0.15,
+    "umbral_sustitucion": 0.65
+  },
+  "atencion": {
+    "bufer_max_entradas": 12,
+    "bufer_ventana_reciente_min": 60,
+    "bufer_semivida_antiguas_min": 60,
+    "huella_semivida_min": 30
+  },
+  "reflejos": [
+    {
+      "id": "guardar_cuaderno_apertura",
+      "si": {
+        "banda_minima": "foco",
+        "categoria": "granjero",
+        "requiere_ensenar": false,
+        "actividad_continua": "dibujar"
+      },
+      "accion": "guardar_cuaderno",
+      "enfriamiento_s": 30
+    },
+    {
+      "id": "levantar_vista_dibujando",
+      "si": {
+        "banda_minima": "foco",
+        "categoria": "granjero",
+        "requiere_ensenar": true,
+        "actividad_continua": "dibujar"
+      },
+      "accion": "levantar_la_vista",
+      "enfriamiento_s": 30
+    },
+    {
+      "id": "saludar_amistad",
+      "si": {
+        "banda_minima": "foco",
+        "categoria": "granjero",
+        "desde_corazones": 3,
+        "actividad_continua": "ninguna"
+      },
+      "accion": "gesto",
+      "tipo": "saludo",
+      "enfriamiento_s": 60
+    }
+  ],
+  "iniciativa_social": {
+    "habilitada": true,
+    "enfriamiento_global_dias": 3,
+    "enfriamiento_por_jugador_dias": 5,
+    "corazones_minimos": 3,
+    "dias_sin_hablar_para_impulso": 3,
+    "umbral_disposicion": 0.55,
+    "distancia_min_casillas": 4,
+    "distancia_max_casillas": 16
+  },
+  "catalogo_hitos": [
+    {
+      "id": "dibujar_pasarela_atardecer",
+      "titulo": "Sketch on the walkway at sunset",
+      "lugar_lexico": "pasarela_lago",
+      "actividad": "dibujar",
+      "estaciones": [
+        "spring",
+        "summer",
+        "fall"
+      ],
+      "climas": [
+        "soleado",
+        "viento"
+      ],
+      "desde_hora": 1600,
+      "hasta_hora": 1930,
+      "min_corazones": 0,
+      "peso": 1.4,
+      "variaciones": [
+        {
+          "lugar_lexico": "orilla_norte",
+          "desplazamiento_min": -30,
+          "actividad": "dibujar"
+        },
+        {
+          "lugar_lexico": "claro_del_bosque",
+          "desplazamiento_min": 30,
+          "actividad": "mirar"
+        }
+      ]
+    },
+    {
+      "id": "buscar_madera_bosque",
+      "titulo": "Look for branches and texture in the clearing",
+      "lugar_lexico": "claro_del_bosque",
+      "actividad": "mirar",
+      "estaciones": [
+        "spring",
+        "summer",
+        "fall",
+        "winter"
+      ],
+      "climas": [
+        "soleado",
+        "viento"
+      ],
+      "desde_hora": 900,
+      "hasta_hora": 1500,
+      "min_corazones": 0,
+      "peso": 1.1
+    }
+  ]
+}

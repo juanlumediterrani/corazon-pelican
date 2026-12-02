@@ -24,6 +24,21 @@
     "hechos": {
       "type": "object",
       "properties": {
+        "opciones_talla": { "type": "array", "uniqueItems": true, "items": { "enum": ["ola", "hoja", "arco", "pausar"] } },
+        "pieza_en_mesa": { "type": "object", "required": ["id", "motivo", "etapa"], "additionalProperties": false,
+          "properties": { "id": { "type": "string" }, "motivo": { "enum": ["ola", "hoja", "arco"] }, "etapa": { "enum": ["bloque", "desbaste", "acabado"] } } },
+        "formatos_obra": { "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/formatoObra" } },
+        "regalo_recibido": {
+          "type": "object",
+          "properties": {
+            "de": { "$ref": "comun.schema.json#/$defs/ref" },
+            "objeto": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "objeto_id": { "type": "string", "minLength": 1 },
+            "gusto": { "$ref": "comun.schema.json#/$defs/gustoRegalo" }
+          },
+          "required": ["de", "objeto", "gusto"],
+          "additionalProperties": false
+        },
         "energia": { "enum": ["baja", "media", "alta"] },
         "cerca": {
           "type": "array",
@@ -130,6 +145,20 @@
       "type": "array", "items": { "$ref": "comun.schema.json#/$defs/prosa" }
     },
     "humor": { "$ref": "comun.schema.json#/$defs/humorVigente" },
+    "relaciones": {
+      "description": "Impresiones acumuladas vigentes sobre personas relevantes en escena o interlocutor (ADR-0008, CP-413).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "con": { "$ref": "comun.schema.json#/$defs/ref" },
+          "impresion": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "ultima_vez": { "$ref": "comun.schema.json#/$defs/tiempoJuego" }
+        },
+        "required": ["con", "impresion"],
+        "additionalProperties": false
+      }
+    },
     "interlocutor": {
       "type": "object",
       "properties": { "ref": { "$ref": "comun.schema.json#/$defs/ref" }, "texto": { "type": "string" } },

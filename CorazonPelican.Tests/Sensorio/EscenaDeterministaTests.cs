@@ -26,6 +26,14 @@ public class EscenaDeterministaTests
         => PlantillasProsa.DesdeJson(
             File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.plantillas.json")));
 
+    private static PerfilPersonaje CargarPerfilElliott()
+        => JsonConvert.DeserializeObject<PerfilPersonaje>(
+            File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "elliott.json")))!;
+
+    private static PlantillasProsa CargarPlantillasElliott()
+        => PlantillasProsa.DesdeJson(
+            File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "elliott.plantillas.json")));
+
     [Fact]
     public void Plantillas_de_leah_son_validas_y_tienen_al_menos_tres_variantes_por_foco()
     {
@@ -51,6 +59,54 @@ public class EscenaDeterministaTests
         var plantillas = JsonConvert.DeserializeObject<PlantillasProsa>(json)!;
 
         Assert.True(PlantillasProsa.Validar(plantillas).EsValido);
+    }
+
+    [Fact]
+    public void Plantillas_de_elliott_son_validas_deterministas_y_distintas_de_leah()
+    {
+        var perfilElliott = CargarPerfilElliott();
+        var jsonElliott = File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "elliott.plantillas.json"));
+        var plantillasElliott = PlantillasProsa.DesdeJson(jsonElliott);
+        var plantillasElliottNewtonsoft = JsonConvert.DeserializeObject<PlantillasProsa>(jsonElliott)!;
+
+        var val = PlantillasProsa.Validar(plantillasElliott);
+        Assert.True(val.EsValido, string.Join("\n", val.Errores));
+        Assert.True(PlantillasProsa.Validar(plantillasElliottNewtonsoft).EsValido);
+
+        foreach (CategoriaEntidad categoria in Enum.GetValues<CategoriaEntidad>())
+        {
+            var clave = PlantillasProsa.ClaveCategoria(categoria);
+            Assert.True(
+                plantillasElliott.Entidades[clave].Foco.Count >= PlantillasProsa.MinimoVariantesFoco,
+                $"La categoría {clave} necesita ≥{PlantillasProsa.MinimoVariantesFoco} variantes de foco.");
+        }
+
+        var observacion = new Observacion(
+            Dia: 68,
+            Hora: 1700,
+            Ubicacion: "Beach",
+            X: 49,
+            Y: 19,
+            Luz: 0.9,
+            Clima: "soleado",
+            Entidades: new[]
+            {
+                new EntidadObservada("agua:Beach:mar", CategoriaEntidad.Terreno, "el mar", "Beach", 49, 23, new[] { "agua", "luz" }),
+            });
+        var contexto = new ContextoEscena
+        {
+            Estado = new EstadoAtencion(1.0, 0.55),
+            AccionesDisponibles = perfilElliott.Acciones,
+            ObraEnCurso = "un poema junto al mar",
+        };
+
+        var primera = GeneradorEscena.Generar(observacion, perfilElliott, plantillasElliott, contexto: contexto);
+        var segunda = GeneradorEscena.Generar(observacion, perfilElliott, plantillasElliott, contexto: contexto);
+        var conPlantillasLeah = GeneradorEscena.Generar(observacion, perfilElliott, CargarPlantillasLeah(), contexto: contexto);
+
+        Assert.Equal(Encoding.UTF8.GetBytes(primera.TextoCompleto), Encoding.UTF8.GetBytes(segunda.TextoCompleto));
+        Assert.Equal(primera.Escena, segunda.Escena);
+        Assert.NotEqual(primera.TextoCompleto, conPlantillasLeah.TextoCompleto);
     }
 
     [Fact]

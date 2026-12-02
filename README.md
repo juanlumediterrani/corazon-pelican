@@ -36,16 +36,13 @@ sus pruebas están en el [backlog](backlog/README.md).
 | [`design.md`](design.md) | GSS: qué hace el sistema y por qué (pilares, percepción, pensamiento, rutina, obra, diálogo, memoria, reglas R-xx) |
 | [`architecture.md`](architecture.md) | ADS: cómo se construye (solución, contrato motor ↔ mente, bucle, taller, persistencia, verificaciones V-xx) |
 | [`docs/decisiones.md`](docs/decisiones.md) | Acuerdos de diseño, propuestas pendientes de respuesta y riesgos técnicos |
-| [`docs/adr/`](docs/adr/) | Seis decisiones de arquitectura y las pruebas que les corresponden |
+| [`docs/adr/`](docs/adr/) | Decisiones de arquitectura (`ADR-0001`..`ADR-0007`) y sus pruebas |
+| [`docs/contrato-pelican4ever.md`](docs/contrato-pelican4ever.md) | Contrato de interoperabilidad opcional con `Pelican 4Ever` |
 | [`docs/notas-juego.md`](docs/notas-juego.md) | Hechos comprobados del juego, rutas locales y qué reutilizar de Pelican 4Ever y Stardew Voyager |
 | [`backlog/README.md`](backlog/README.md) | Índice de tareas (formato Dr4co Core), trazabilidad de reglas |
 | [`tools/xnbdump/`](tools/xnbdump/) | Lector de datos `.xnb` del juego (horarios, animaciones) |
 
-Las tareas sin juego vivo listas de las fases F0–F2 y F5 han quedado completadas (incluida `CP-111`,
-parámetros de búfer y huella en perfil, `P-10`), `CP-006` 🎮 está completada con los lugares de Leah
-medidos en vivo, y la generación de obras se ha pospuesto a Fase 2 empezando primero por Elliott
-en texto (`P-13`). Las tareas listas en el índice son **CP-010** 🎮 y **CP-011** 🎮 (spikes en
-juego vivo), mientras que `CP-014` y `CP-101` permanecen en curso. El índice recoge las
+Todas las tareas sin juego vivo de v1 (incluido el Project Brain [`CP-906`](backlog/tareas/CP-906-evolucion-brain-agentes-y-conexion-mcp-pelican.md) y la implementación base de la escultura de mesa [`CP-411`](backlog/tareas/CP-411-escultura-mesa.md)) y la primera entrega de Fase 2 ([`CP-410`](backlog/tareas/CP-410-obras-texto-elliott.md): Elliott y obras en texto) están completadas. Quedan pendientes únicamente verificaciones en juego vivo 🎮 (`CP-603`, `CP-606`, `CP-411` en slot DEV, `CP-208`, `CP-504`/`CP-014`, `CP-507`) y el taller visual de Leah en Fase 2 `dormida` (`P-13`, `CP-013`, `CP-401`–`CP-406`). El índice recoge las
 [tareas listas](backlog/README.md#tareas-listas) y [AGENTS.md](AGENTS.md) contiene los comandos
 para verificar la solución.
 

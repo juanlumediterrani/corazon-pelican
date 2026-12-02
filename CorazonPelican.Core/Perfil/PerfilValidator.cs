@@ -37,7 +37,10 @@ namespace CorazonPelican.Core.Perfil
     /// </summary>
     public static class PerfilValidator
     {
-        public static readonly IReadOnlyCollection<string> FormatosObra = new HashSet<string> { "boceto", "cuadro_pequeno", "cuadro_mediano" };
+        public static readonly IReadOnlyCollection<string> FormatosObra = new HashSet<string>
+        {
+            "boceto", "cuadro_pequeno", "cuadro_mediano", "poema", "manuscrito", "apunte",
+        };
 
         public static readonly IReadOnlyCollection<string> CambiosRutina = new HashSet<string> { "saltar", "mover", "sustituir" };
 
@@ -62,11 +65,69 @@ namespace CorazonPelican.Core.Perfil
             ValidarLexico(perfil.Lexico, modo, r);
             ValidarApertura(perfil.Apertura, r);
             ValidarAcciones(perfil.Acciones, r);
+            if (perfil.MesaTalla != null && (!perfil.Lexico.Lugares.Any(l => l.Id == perfil.MesaTalla)
+                || perfil.FramesTalla is null || perfil.FramesTalla.Distinct().Count() < 2 || perfil.FramesTalla.Any(f => f < 0)))
+                r.Errores.Add(new("mesa_talla", "La talla requiere un lugar del perfil y dos frames distintos como mínimo."));
             ValidarFormatos(perfil.FormatosObra, r);
             ValidarRutina(perfil.Rutina, r);
+            ValidarCatalogoHitos(perfil.CatalogoHitos, perfil.Lexico, r);
             ValidarHumor(perfil.Humor, r);
             ValidarAtencion(perfil.Atencion, r);
             return r;
+        }
+
+        private static void ValidarCatalogoHitos(
+            IReadOnlyList<CatalogoHito>? catalogo,
+            Lexico lexico,
+            ResultadoValidacionPerfil r)
+        {
+            if (catalogo is null || catalogo.Count == 0)
+            {
+                return;
+            }
+
+            var lugaresValidos = new HashSet<string>(lexico.Lugares.Select(l => l.Id), System.StringComparer.Ordinal);
+            var idsVistos = new HashSet<string>(System.StringComparer.Ordinal);
+            for (var i = 0; i < catalogo.Count; i++)
+            {
+                var hito = catalogo[i];
+                var prefijo = $"catalogo_hitos[{i}]";
+                if (!EsIdValido(hito.Id))
+                {
+                    r.Errores.Add(new($"{prefijo}.id", $"«{hito.Id}» no es un id válido de hito de catálogo."));
+                }
+                else if (!idsVistos.Add(hito.Id))
+                {
+                    r.Errores.Add(new($"{prefijo}.id", $"el id de catálogo «{hito.Id}» está duplicado."));
+                }
+
+                if (string.IsNullOrWhiteSpace(hito.Titulo))
+                {
+                    r.Errores.Add(new($"{prefijo}.titulo", "falta el título descriptivo del hito de catálogo."));
+                }
+
+                if (string.IsNullOrWhiteSpace(hito.LugarLexico) || !lugaresValidos.Contains(hito.LugarLexico))
+                {
+                    r.Errores.Add(new($"{prefijo}.lugar_lexico", $"el lugar «{hito.LugarLexico}» no existe en el léxico del perfil."));
+                }
+
+                if (hito.DesdeHora is not null && hito.HastaHora is not null && hito.DesdeHora >= hito.HastaHora)
+                {
+                    r.Errores.Add(new($"{prefijo}.desde_hora", "desde_hora debe ser estrictamente menor que hasta_hora."));
+                }
+
+                if (hito.Variaciones is not null)
+                {
+                    for (var j = 0; j < hito.Variaciones.Count; j++)
+                    {
+                        var v = hito.Variaciones[j];
+                        if (!string.IsNullOrWhiteSpace(v.LugarLexico) && !lugaresValidos.Contains(v.LugarLexico))
+                        {
+                            r.Errores.Add(new($"{prefijo}.variaciones[{j}].lugar_lexico", $"el lugar «{v.LugarLexico}» no existe en el léxico."));
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>El área <c>[0,0,0,0]</c> es el marcador de «pendiente de medir en vivo».</summary>
