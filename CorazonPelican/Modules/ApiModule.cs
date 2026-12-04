@@ -1,4 +1,5 @@
 using System;
+using CorazonPelican.Adaptador;
 using CorazonPelican.Core.Api;
 using CorazonPelican.Framework;
 using StardewModdingAPI;
@@ -77,7 +78,7 @@ namespace CorazonPelican.Modules
             this.IniciarServidor();
 
             var nuevaEpoca = ApiMotor.GenerarEpoca();
-            this.context.Api.IniciarEpoca(nuevaEpoca, this.context.PersonajesGobernados.Keys);
+            this.context.Api.IniciarEpoca(nuevaEpoca, this.context.PersonajesGobernados.Keys, IdiomaJuego.Actual);
 
             if (this.servidor is { EstaEscuchando: true })
             {

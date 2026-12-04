@@ -665,20 +665,20 @@ respuesta de la interfaz del juego.
 
 #### 12.1.1. Idioma del mundo interior
 
-El español es la única fuente normativa; el inglés es una **traducción derivada** que se activa por
-configuración y nunca sustituye al español en el repo.
+Los NPC piensan en el idioma del juego. En Pelican4Ever rige el idioma del anfitrión.
+El español es la fuente normativa y el inglés cuenta con catálogos y perfiles derivados.
 
-- **Motor:** con `Idioma: "en"` se cargan `assets/personajes/<id>.en.json` (que apunta a
-  `<id>.en.plantillas.json` y `<id>.en.voz.md`) y `assets/i18n/motor.en.json`, tabla
-  `literal español → traducción` de los textos del motor que llegan a escena, búfer, diario,
-  cartas y opciones del jugador (`TextosMotor.T/F`). Si falta un perfil derivado, ese personaje
-  se gobierna en español.
-- **Mente:** `CORAZON_IDIOMA=en` (o `--idioma en`) carga `mente/i18n/en.json` para los prompts
-  (`mente.idioma.t`) y prefiere `<id>.en.voz.md`. Motor y mente deben ir en el mismo idioma.
-- **Fuera de alcance:** logs, consola y prosa de los motivos de rechazo de validación siguen en
-  español. La memoria ya guardada no se traduce.
-- **No confundir** con `pulso.idioma`, el idioma del cliente del jugador, en el que la mente le
-  habla siempre.
+- **Motor.** Al cargar la partida, lee el idioma del juego y publica `idioma_interior` en la
+  API. Con `en` carga los perfiles, plantillas y textos fijos en inglés. Si falta un catálogo
+  o un perfil localizado, usa los textos fuente en español.
+- **Mente.** En cada pulso usa `idioma_interior` para los pensamientos, reflexiones y
+  recuerdos nuevos. Carga los catálogos y la voz localizada cuando están disponibles.
+  `CORAZON_IDIOMA` (o `--idioma`) sirve de respaldo para motores antiguos.
+- **Diálogo y memoria.** Cuando `pulso.idioma` difiere del idioma interior, la mente
+  traduce solo el texto hablado tras decidir la respuesta. Esa llamada cuenta para el
+  presupuesto de la mente y para el plazo del turno. Si falla la traducción, el personaje
+  puede ceder el diálogo al juego base. Los recuerdos ya guardados se conservan en su lengua
+  original.
 - Al cambiar un texto español, actualiza su clave en la tabla derivada: los tests
   `IdiomaInglesTests` y `mente/tests/test_idioma.py` fallan si falta una traducción o cambia un
   placeholder.

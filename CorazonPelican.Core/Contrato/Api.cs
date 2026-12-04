@@ -24,6 +24,7 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("contrato")] public string Contrato { get; set; } = CorazonCore.VersionContrato;
         [JsonPropertyName("mundo_cargado")] public bool MundoCargado { get; set; }
         [JsonPropertyName("epoca")] public string? Epoca { get; set; }
+        [JsonPropertyName("idioma_interior")] public string? IdiomaInterior { get; set; }
         [JsonPropertyName("personajes")] public List<string> Personajes { get; set; } = new();
     }
 }

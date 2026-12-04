@@ -181,7 +181,7 @@ namespace CorazonPelican.Modules
                     modoValidacionMenciones: this.context.Config.ModoValidacionMenciones)
                 {
                     Epoca = this.context.Api.EpocaVigente ?? "local",
-                    Idioma = ObtenerCodigoIdiomaJuego(),
+                    Idioma = ObtenerIdiomaDialogo(),
                     MenteHabilitada = this.context.Config.MenteHabilitada,
                     AnticipacionHabilitada = this.context.Config.AnticipacionHabilitada,
                 };
@@ -330,7 +330,7 @@ namespace CorazonPelican.Modules
                         esDiaFestival,
                         esBoda: Game1.weddingToday);
                     motor.Epoca = this.context.Api.EpocaVigente ?? motor.Epoca;
-                    motor.Idioma = ObtenerCodigoIdiomaJuego();
+                    motor.Idioma = ObtenerIdiomaDialogo();
                     motor.ProcesarPaso(obs, horario, ahoraMs, minutosJuego, condicionesDia: condicionesDia);
                 }
                 catch (Exception ex)
@@ -407,7 +407,7 @@ namespace CorazonPelican.Modules
             var ahoraMs = this.cronometro.ElapsedMilliseconds;
 
             var nuevaEpoca = ApiMotor.GenerarEpoca();
-            this.context.Api.IniciarEpoca(nuevaEpoca, this.context.PersonajesGobernados.Keys);
+            this.context.Api.IniciarEpoca(nuevaEpoca, this.context.PersonajesGobernados.Keys, IdiomaJuego.Actual);
             if (this.context.Api.MundoCargado && this.context.EstadoApi.StartsWith("activa", StringComparison.OrdinalIgnoreCase))
             {
                 this.context.EstadoApi = $"activa en http://127.0.0.1:{this.context.Config.ApiPuerto}/api/v1/ (época {nuevaEpoca})";
@@ -604,17 +604,8 @@ namespace CorazonPelican.Modules
             return obs;
         }
 
-        private static string ObtenerCodigoIdiomaJuego()
-        {
-            var idiomaDialogo = DialogoModule.ObtenerIdiomaClientePreferido();
-            if (!string.IsNullOrWhiteSpace(idiomaDialogo))
-            {
-                return idiomaDialogo;
-            }
-
-            var codigo = LocalizedContentManager.LanguageCodeString(LocalizedContentManager.CurrentLanguageCode);
-            return string.IsNullOrWhiteSpace(codigo) ? "en" : codigo.Trim().ToLowerInvariant();
-        }
+        private static string ObtenerIdiomaDialogo()
+            => DialogoModule.ObtenerIdiomaClientePreferido() ?? IdiomaJuego.Actual;
 
         private static HorarioDia? LeerHorarioPorId(string nombreNpc)
         {

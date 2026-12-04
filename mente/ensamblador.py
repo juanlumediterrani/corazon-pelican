@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .idioma import t
+from .idioma import idioma_actual, nombre, t
 
 REGLAS_SISTEMA = """\
 Habitas el valle desde dentro de la escena que recibes. Piensa como el personaje antes de comprometerte con ninguna acción.
@@ -18,7 +18,7 @@ Reglas de respuesta (contrato P-11):
 - Si lo que quieres no tiene identificador en el apéndice, elige entre las opciones disponibles o renuncia en tus propias palabras.
 - Al guardar un recuerdo, cuenta en primera persona una impresión concreta de un episodio vivido. Conserva el papel de cada entidad: ver un objeto o enterarte de una llegada no equivale a encontrarte con una persona. Si la agenda sugiere un plan, déjalo en la agenda.
 - Omite los campos opcionales cuando no correspondan en lugar de enviarlos como `null`.
-- En pulsos con `motivo=interlocucion` (especialmente en modo anticipado al detectar a un jugador), precalcula `dialogo` en el idioma del pulso (por defecto español): una afirmación (`tipo="afirmacion"`, `texto`) o una pregunta con 2–3 opciones del jugador (`tipo="pregunta"`, `texto`, `opciones=[{id, texto, respuesta}]` donde `respuesta` es tu contestación inmediata a esa opción). Si respondes a un turno directo legado, incluye `frase`.
+- En pulsos con `motivo=interlocucion` (especialmente en modo anticipado al detectar a un jugador), precalcula `dialogo` en el idioma del jugador indicado en las reglas de idioma: una afirmación (`tipo="afirmacion"`, `texto`) o una pregunta con 2–3 opciones del jugador (`tipo="pregunta"`, `texto`, `opciones=[{id, texto, respuesta}]` donde `respuesta` es tu contestación inmediata a esa opción). Si respondes a un turno directo legado, incluye `frase`.
 - Si propones `actos` con `cuando` (`encargo`, `cita`), el día y hora deben ser estrictamente posteriores al momento actual del pulso.
 - Si la respuesta anterior fue rechazada, reformula atendiendo a la prosa de cada motivo."""
 
@@ -36,10 +36,19 @@ def cargar_voz(ruta: str | Path) -> str:
     return Path(ruta).read_text(encoding="utf-8")
 
 
-def construir_prefijo_sistema(voz: str) -> str:
-    """Construye el prefijo de sistema estable (reglas + voz), idéntico entre pulsos."""
+def _regla_idioma_interior(idioma: str) -> str:
+    return t(
+        "Escribe `pensamiento`, cada texto de `memoria.recordar` y cada `memoria.reflexiones[].texto` en {idioma} ({codigo}). "
+        "Aplica esta regla también a cada paso de reflexión, aunque la voz, los recuerdos previos, "
+        "la escena o el jugador usen otra lengua. Conserva los nombres propios, las claves JSON y los identificadores."
+    ).format(idioma=nombre(idioma), codigo=idioma)
+
+
+def construir_prefijo_sistema(voz: str, idioma_interior: str | None = None) -> str:
+    """Construye el prefijo de sistema estable por voz e idioma interior."""
     voz_limpia = voz.replace("\r\n", "\n").strip()
-    return f"{t(REGLAS_SISTEMA)}\n\n{t('## Voz del personaje')}\n\n{voz_limpia}"
+    regla = _regla_idioma_interior(idioma_interior or idioma_actual())
+    return f"{t(REGLAS_SISTEMA)}\n\n{t('## Voz del personaje')}\n\n{voz_limpia}\n\n{regla}"
 
 
 def _formatear_hora(hora: int) -> str:
@@ -133,17 +142,23 @@ def ensamblar_prompt(
     instruccion_paso: str | None = None,
 ) -> PromptEnsamblado:
     """Ensambla el prompt de la mente manteniendo el prefijo `sistema` invariante entre pulsos."""
-    sistema = construir_prefijo_sistema(voz)
+    idioma_interior = pulso.get("idioma_interior") or idioma_actual()
+    sistema = construir_prefijo_sistema(voz, idioma_interior)
+    idiomas_salida = [_regla_idioma_interior(idioma_interior)]
+    if pulso.get("motivo") == "interlocucion":
+        idioma = str(pulso.get("idioma") or idioma_interior).strip().lower()
+        regla_dialogo = t(
+            "Idioma del jugador ({idioma}): como personaje, escribe `frase`, `dialogo.texto` y el "
+            "texto y la respuesta de `dialogo.opciones` en {nombre_idioma}. Antes de devolver el JSON, "
+            "comprueba el idioma de cada campo por separado."
+        ).format(idioma=idioma, nombre_idioma=nombre(idioma))
+        idiomas_salida.append(regla_dialogo)
 
     secciones: list[str] = []
 
     encabezado = [
         f"Pulso #{pulso.get('id')} · motivo={pulso.get('motivo')} · {_formatear_tiempo_juego(pulso.get('tiempo_juego'))}"
     ]
-    idioma = str(pulso.get("idioma") or "").strip().lower()
-    if idioma:
-        nombre_idioma = {"es": "español", "en": "English", "pt": "português", "fr": "français", "de": "Deutsch", "zh": "中文", "ja": "日本語"}.get(idioma, idioma)
-        encabezado.append(t("Idioma del jugador ({idioma}): responde cualquier texto hablado al jugador (`dialogo`, `frase`, `opciones`) en {nombre_idioma}.").format(idioma=idioma, nombre_idioma=nombre_idioma))
     if pulso.get("anticipado"):
         encabezado.append(t("Modo: detección de jugador — precalcula ahora el campo `dialogo` (`afirmacion` o `pregunta` con 2–3 `opciones` y su `respuesta`/vuelta precalculada para cada opción)."))
     if "hito" in pulso and pulso["hito"]:
@@ -304,5 +319,7 @@ def ensamblar_prompt(
 
     if instruccion_paso:
         secciones.append(t("## Paso actual de la cadena") + f"\n{t(instruccion_paso)}")
+
+    secciones.append("\n".join(idiomas_salida))
 
     return PromptEnsamblado(sistema=sistema, usuario="\n\n".join(secciones))

@@ -36,6 +36,7 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("interlocutor")] public Interlocutor? Interlocutor { get; set; }
         [JsonPropertyName("caduca_en_ms")] public int? CaducaEnMs { get; set; }
         [JsonPropertyName("idioma")] public string? Idioma { get; set; }
+        [JsonPropertyName("idioma_interior")] public string? IdiomaInterior { get; set; }
     }
 
     public sealed class HitoPulso

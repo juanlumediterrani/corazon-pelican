@@ -14,8 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from mente.idioma import IDIOMAS_ADMITIDOS
-from mente.idioma import configurar as configurar_idioma
+from mente.idioma import IDIOMAS_ADMITIDOS, idioma_actual
 from mente.cliente_motor import (
     AlmacenCursor,
     CicloMente,
@@ -191,7 +190,7 @@ def construir_parser(env: Mapping[str, str] | None = None) -> argparse.ArgumentP
         "--idioma",
         default=_leer_env_opcional(entorno, "CORAZON_IDIOMA") or "es",
         choices=list(IDIOMAS_ADMITIDOS),
-        help="Idioma del mundo interior (prompts y voz): es (fuente) o en. No cambia el idioma hablado al jugador.",
+        help="Idioma de respaldo para motores antiguos que no publican idioma_interior: es o en.",
     )
     parser.add_argument(
         "--proveedor",
@@ -294,7 +293,6 @@ def construir_ciclo(
     raiz_repo: Path = RAIZ_REPO_POR_DEFECTO,
 ) -> tuple[CicloMente, ClienteMotor]:
     """Construye `ClienteMotor`, `ModeloMente` y `CicloMente` listos para ejecutar pasos."""
-    configurar_idioma(cfg.idioma)
     ruta_voz = resolver_ruta_voz(
         cfg.personaje,
         voz_path=cfg.voz_path,
@@ -334,11 +332,12 @@ def construir_ciclo(
     )
 
     def _resolver_voz_personaje(personaje_id: str) -> str:
+        idioma = idioma_actual().split("-", 1)[0]
         ruta_personaje = resolver_ruta_voz(
             personaje_id,
             assets_dir=cfg.assets_dir,
             raiz_repo=raiz_repo,
-            idioma=cfg.idioma,
+            idioma=idioma if idioma in IDIOMAS_ADMITIDOS else "es",
         )
         return cargar_voz(ruta_personaje) if ruta_personaje.is_file() else voz
 
@@ -351,6 +350,7 @@ def construir_ciclo(
         presupuesto_tokens=presupuesto,
         registro_costes=registro_costes,
         resolvedor_voz=None if cfg.voz_path is not None else _resolver_voz_personaje,
+        idioma_respaldo=cfg.idioma,
     )
     return ciclo, cliente_motor
 

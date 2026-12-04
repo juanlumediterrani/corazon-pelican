@@ -136,6 +136,7 @@ namespace CorazonPelican.Core.Api
 
         private bool mundoCargado;
         private string? epocaVigente;
+        private string? idiomaInterior;
         private long siguientePulsoId = 1;
         private long siguienteEventoId = 1;
         private long ultimoSincePulsos;
@@ -229,7 +230,7 @@ namespace CorazonPelican.Core.Api
         }
 
         /// <summary>Inicia una nueva época de mundo (equivale a <c>SaveLoaded</c>), reiniciando cursores de pulsos y eventos.</summary>
-        public void IniciarEpoca(string epoca, IEnumerable<string>? personajes = null)
+        public void IniciarEpoca(string epoca, IEnumerable<string>? personajes = null, string? idiomaInterior = null)
         {
             if (string.IsNullOrWhiteSpace(epoca))
             {
@@ -241,6 +242,7 @@ namespace CorazonPelican.Core.Api
             {
                 this.mundoCargado = true;
                 this.epocaVigente = epoca.Trim();
+                this.idiomaInterior = idiomaInterior;
                 this.personajesActivos.Clear();
                 if (personajes is not null)
                 {
@@ -291,6 +293,7 @@ namespace CorazonPelican.Core.Api
             {
                 this.mundoCargado = false;
                 this.epocaVigente = null;
+                this.idiomaInterior = null;
                 this.pulsosPorId.Clear();
                 this.pulsosOrdenados.Clear();
                 this.siguientePulsoId = 1;
@@ -322,6 +325,7 @@ namespace CorazonPelican.Core.Api
                     Contrato = CorazonCore.VersionContrato,
                     MundoCargado = this.mundoCargado,
                     Epoca = this.mundoCargado ? this.epocaVigente : null,
+                    IdiomaInterior = this.idiomaInterior,
                     Personajes = new List<string>(this.personajesActivos),
                 };
             }
@@ -371,6 +375,7 @@ namespace CorazonPelican.Core.Api
                     this.siguientePulsoId = Math.Max(this.siguientePulsoId, pulso.Id + 1);
                 }
 
+                pulso.IdiomaInterior = this.idiomaInterior;
                 this.pulsosPorId[pulso.Id] = pulso;
                 this.pulsosOrdenados.Add(pulso);
                 if (this.pulsosOrdenados.Count > 1 && this.pulsosOrdenados[^2].Id > pulso.Id)
