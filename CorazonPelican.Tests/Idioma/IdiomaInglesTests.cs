@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
+using CorazonPelican.Core.Api;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Config;
+using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Idioma;
 using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
@@ -13,7 +15,7 @@ using Newtonsoft.Json.Linq;
 namespace CorazonPelican.Tests.Idioma;
 
 /// <summary>
-/// La variante inglesa del mundo interior (Idioma = "en") es una traducción derivada del español:
+/// La variante inglesa del mundo interior es una traducción derivada del español:
 /// mismos personajes, mismas claves y placeholders, y cobertura de todos los literales del motor.
 /// </summary>
 public class IdiomaInglesTests
@@ -32,11 +34,29 @@ public class IdiomaInglesTests
         => Regex.Matches(s, @"\{[^{}]*\}").Select(m => m.Value).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
     [Fact]
-    public void Config_admite_es_y_en_y_rechaza_otros_idiomas()
+    public void Config_anterior_con_idioma_se_puede_seguir_cargando()
     {
-        Assert.Empty(new CorazonConfig { Personajes = new() { "leah" }, Idioma = "en" }.Validate());
-        Assert.Empty(new CorazonConfig { Personajes = new() { "leah" } }.Validate());
-        Assert.Contains(new CorazonConfig { Personajes = new() { "leah" }, Idioma = "fr" }.Validate(), e => e.Contains("Idioma"));
+        var config = JsonConvert.DeserializeObject<CorazonConfig>("""{"Personajes":["leah"],"Idioma":"en"}""");
+        Assert.NotNull(config);
+        Assert.Empty(config.Validate());
+    }
+
+    [Theory]
+    [InlineData("en", "es")]
+    [InlineData("es", "en")]
+    [InlineData("fr", "en")]
+    public void El_idioma_del_anfitrion_llega_a_salud_y_a_los_pulsos_sin_cambiar_el_dialogo(string anfitrion, string cliente)
+    {
+        var api = new ApiMotor();
+        api.IniciarEpoca("ep-1", new[] { "leah" }, anfitrion);
+
+        var pulso = api.EmitirPulso(new Pulso { Personaje = "leah", Idioma = cliente });
+
+        Assert.Equal(cliente, pulso.Idioma);
+        Assert.Equal(anfitrion, pulso.IdiomaInterior);
+        Assert.Equal(anfitrion, api.ObtenerSalud().IdiomaInterior);
+        api.MarcarSinMundo();
+        Assert.Null(api.ObtenerSalud().IdiomaInterior);
     }
 
     [Fact]

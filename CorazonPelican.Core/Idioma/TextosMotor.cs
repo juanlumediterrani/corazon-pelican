@@ -44,7 +44,7 @@ namespace CorazonPelican.Core.Idioma
 
     /// <summary>
     /// Literales del motor que llegan a la escena, al búfer, al diario o al jugador. Por defecto en
-    /// español; el mod activa otro idioma con <c>Idioma</c> en <c>config.json</c> y
+    /// español; el mod busca el idioma del juego del anfitrión en
     /// <c>assets/i18n/motor.&lt;idioma&gt;.json</c>. Los mensajes de validación y los logs no pasan por aquí.
     /// </summary>
     public static class TextosMotor

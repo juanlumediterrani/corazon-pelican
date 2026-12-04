@@ -165,7 +165,8 @@
       "required": ["ref", "texto"], "additionalProperties": false
     },
     "caduca_en_ms": { "type": "integer", "minimum": 1 },
-    "idioma": { "type": "string", "minLength": 2, "maxLength": 16 }
+    "idioma": { "type": "string", "minLength": 2, "maxLength": 16 },
+    "idioma_interior": { "type": "string", "minLength": 2 }
   },
   "required": ["id", "epoca", "personaje", "motivo", "tiempo_juego", "escena", "hechos", "acciones_disponibles", "lugares", "bufer", "huella", "agenda"],
   "additionalProperties": false,

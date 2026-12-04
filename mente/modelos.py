@@ -17,6 +17,7 @@ from jsonschema import Draft202012Validator
 from mente import contrato
 from mente.costes import UsoTokens, estimar_uso_prompt, hash_prefijo_sistema
 from mente.ensamblador import PromptEnsamblado
+from mente.idioma import t
 
 
 def _deduplicar(valores: Iterable[str]) -> list[str]:
@@ -626,11 +627,9 @@ class ModeloProveedorConfigurado:
         prompt: PromptEnsamblado,
         esquema: dict[str, Any],
     ) -> dict[str, Any] | str:
-        instruccion_json = (
-            "Responde ÚNICAMENTE con un objeto JSON válido que cumpla exactamente "
-            f"este esquema JSON (sin bloques Markdown ni texto extra):\n"
-            f"{json.dumps(esquema, ensure_ascii=False, separators=(',', ':'))}"
-        )
+        instruccion_json = t("Responde ÚNICAMENTE con un objeto JSON válido que cumpla exactamente "
+                             "este esquema JSON (sin bloques Markdown ni texto extra):\n")
+        instruccion_json += json.dumps(esquema, ensure_ascii=False, separators=(",", ":"))
         sistema_blocks: list[dict[str, Any]] = [{"text": prompt.sistema}]
         usar_cache = _bedrock_cache_point_habilitado(prompt.sistema)
         if usar_cache:

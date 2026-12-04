@@ -19,6 +19,7 @@ namespace CorazonPelican
         private readonly List<IDisposable> modulosDescartables = new();
         private CargadorPerfiles? perfiles;
         private ModContext? context;
+        private string? idiomaCargado;
 
         public override void Entry(IModHelper helper)
         {
@@ -52,23 +53,12 @@ namespace CorazonPelican
                 return;
             }
 
-            var idioma = config.Idioma.Trim().ToLowerInvariant();
-            if (idioma != "es")
-            {
-                var rutaTextos = Path.Combine(helper.DirectoryPath, "assets", "i18n", $"motor.{idioma}.json");
-                try
-                {
-                    TextosMotor.Configurar(TablaTextos.DesdeJson(idioma, File.ReadAllText(rutaTextos)));
-                    this.Monitor.Log($"Idioma del mundo interior: {idioma} ({TextosMotor.Actual.Traducciones.Count} textos del motor).", LogLevel.Info);
-                }
-                catch (Exception ex)
-                {
-                    this.Monitor.Log($"No se pudo cargar {rutaTextos} ({ex.Message}); los textos del motor quedan en español.", LogLevel.Warn);
-                }
-            }
-
-            this.perfiles = new CargadorPerfiles(helper, this.Monitor, idioma);
+            this.perfiles = new CargadorPerfiles(helper, this.Monitor);
             this.context = new ModContext(helper, this.Monitor, this.ModManifest, config);
+
+            helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+            // Persistencia, API y Habitante leen los perfiles ya localizados en sus SaveLoaded.
+            helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
 
             this.RegistrarModulos(
                 new PersistenciaModule(),
@@ -83,8 +73,6 @@ namespace CorazonPelican
                 new ConsolaModule(),
                 new SpikesModule());
 
-            helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
-            helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
             helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         }
 
@@ -111,12 +99,37 @@ namespace CorazonPelican
         }
 
         private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+            => this.CargarIdiomaYPerfiles();
+
+        private void CargarIdiomaYPerfiles()
         {
             if (this.context is null || this.perfiles is null)
             {
                 return;
             }
 
+            var idioma = IdiomaJuego.Actual;
+            if (this.idiomaCargado == idioma)
+            {
+                return;
+            }
+
+            var helper = this.context.Helper;
+            TextosMotor.Restablecer();
+            var rutaTextos = Path.Combine(helper.DirectoryPath, "assets", "i18n", $"motor.{idioma}.json");
+            if (idioma != "es" && File.Exists(rutaTextos))
+            {
+                try
+                {
+                    TextosMotor.Configurar(TablaTextos.DesdeJson(idioma, File.ReadAllText(rutaTextos)));
+                }
+                catch (Exception ex)
+                {
+                    this.Monitor.Log($"No se pudo cargar {rutaTextos} ({ex.Message}); los textos del motor quedan en español.", LogLevel.Warn);
+                }
+            }
+
+            helper.GameContent.InvalidateCache(CargadorPerfiles.NombreAsset);
             var modo = this.context.Config.ModoDesarrollo ? ModoValidacion.Desarrollo : ModoValidacion.Normal;
             var validos = this.perfiles.CargarValidos(modo);
             var seleccion = this.context.Config.SeleccionarPersonajes(validos);
@@ -124,6 +137,7 @@ namespace CorazonPelican
             this.context.PerfilesValidos = validos;
             this.context.PersonajesGobernados = seleccion.Gobernados;
             this.context.PersonajesSinPerfil = seleccion.SinPerfil;
+            this.idiomaCargado = idioma;
 
             foreach (var ausente in seleccion.SinPerfil)
             {
@@ -138,6 +152,7 @@ namespace CorazonPelican
             this.Monitor.Log(
                 $"Corazón Pelican cargado (contrato {CorazonCore.VersionContrato}, validación {modo}, reloj {this.context.Config.ModoReloj}->{this.context.ModoRelojEfectivo}); personajes gobernados: {gobernados}.",
                 LogLevel.Info);
+            this.Monitor.Log($"Idioma del mundo interior: {idioma} (textos del motor: {TextosMotor.Idioma}).", LogLevel.Info);
         }
 
         private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
@@ -146,6 +161,8 @@ namespace CorazonPelican
             {
                 return;
             }
+
+            this.CargarIdiomaYPerfiles();
 
             if (!Context.IsMainPlayer)
             {

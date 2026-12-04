@@ -100,15 +100,6 @@ namespace CorazonPelican.Core.Config
 
         public string ModoValidacionMenciones { get; set; } = ValidacionMencionesRechazar;
 
-        /// <summary>
-        /// Idioma del mundo interior (escena, búfer, diario, cartas): «es» (fuente normativa) o «en».
-        /// Con «en» se cargan <c>assets/personajes/&lt;id&gt;.en.json</c> y <c>assets/i18n/motor.en.json</c>.
-        /// No afecta al idioma en que la mente habla al jugador, que sigue el del cliente.
-        /// </summary>
-        public string Idioma { get; set; } = "es";
-
-        public static readonly IReadOnlyList<string> IdiomasAdmitidos = new[] { "es", "en" };
-
         /// <summary>Valida la configuración y devuelve los errores legibles en español (lista vacía si es válida).</summary>
         public IReadOnlyList<string> Validate()
         {
@@ -163,11 +154,6 @@ namespace CorazonPelican.Core.Config
                 {
                     errores.Add($"{nameof(this.PelicanApiUrl)} debe ser una URL HTTP/HTTPS absoluta válida (actual: '{this.PelicanApiUrl}').");
                 }
-            }
-
-            if (string.IsNullOrWhiteSpace(this.Idioma) || !IdiomasAdmitidos.Contains(this.Idioma.Trim().ToLowerInvariant()))
-            {
-                errores.Add($"{nameof(this.Idioma)} debe ser 'es' o 'en' (actual: '{this.Idioma}').");
             }
 
             if (!EsModoValidacionMencionesValido(this.ModoValidacionMenciones))

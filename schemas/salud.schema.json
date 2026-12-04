@@ -8,6 +8,7 @@
     "contrato": { "const": "v1" },
     "mundo_cargado": { "type": "boolean" },
     "epoca": { "$ref": "comun.schema.json#/$defs/epoca" },
+    "idioma_interior": { "type": "string", "minLength": 2 },
     "personajes": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/idLexico" } }
   },
   "required": ["version", "contrato", "mundo_cargado", "personajes"],

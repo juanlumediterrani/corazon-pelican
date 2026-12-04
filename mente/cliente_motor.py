@@ -22,7 +22,9 @@ from mente.costes import (
     hash_prefijo_sistema,
     obtener_tarifa,
 )
+from mente.dialogo_idioma import campos_hablados, preparar_traduccion
 from mente.ensamblador import PromptEnsamblado, ensamblar_prompt
+from mente.idioma import idioma_actual, para_pulso
 from mente.modelos import (
     ErrorModeloError,
     ModeloMente,
@@ -358,6 +360,7 @@ class CicloMente:
         recuperar_memoria_automatica: bool = True,
         plantillas_cadenas: Mapping[Any, Any] | None = None,
         resolvedor_voz: Callable[[str], str] | None = None,
+        idioma_respaldo: str | None = None,
         autocritica_obra_texto: bool = True,
     ) -> None:
         self.cliente = cliente
@@ -374,8 +377,9 @@ class CicloMente:
         self.recuperar_memoria_automatica = bool(recuperar_memoria_automatica)
         self.plantillas_cadenas = plantillas_cadenas
         self.resolvedor_voz = resolvedor_voz
+        self.idioma_respaldo = idioma_respaldo
         self.autocritica_obra_texto = bool(autocritica_obra_texto)
-        self._voces_por_personaje: dict[str, str] = {}
+        self._voces_por_personaje: dict[tuple[str, str], str] = {}
         self.cursor = self.almacen_cursor.cargar()
         self.cache_memoria: dict[str, dict[str, Any]] = {}
         self._prefijos_cache_costes: set[str] = set()
@@ -385,14 +389,16 @@ class CicloMente:
         personaje = str(pulso.get("personaje") or "").strip()
         if not personaje or self.resolvedor_voz is None:
             return self.voz
-        if personaje in self._voces_por_personaje:
-            return self._voces_por_personaje[personaje]
+        codigo = idioma_actual().split("-", 1)[0]
+        clave = (personaje, codigo)
+        if clave in self._voces_por_personaje:
+            return self._voces_por_personaje[clave]
         try:
             resuelta = self.resolvedor_voz(personaje)
         except OSError:
             resuelta = ""
         voz_final = resuelta if isinstance(resuelta, str) and resuelta.strip() else self.voz
-        self._voces_por_personaje[personaje] = voz_final
+        self._voces_por_personaje[clave] = voz_final
         return voz_final
 
     def _reiniciar_por_cambio_epoca(self, nueva_epoca: str | None) -> None:
@@ -602,6 +608,9 @@ class CicloMente:
         intentos = 0
         motivos_actuales = list(motivos_rechazo or [])
         motivo = str(pulso.get("motivo") or "")
+        pulso_prompt = pulso
+        if pulso.get("idioma_interior") and motivo == "interlocucion":
+            pulso_prompt = {**pulso, "idioma": idioma_actual()}
 
         for intento in range(self.max_reintentos_locales + 1):
             if intento > 0 and not self._puede_llamar_modelo(motivo, es_cadena):
@@ -610,7 +619,7 @@ class CicloMente:
 
             prompt = ensamblar_prompt(
                 self._voz_para_pulso(pulso),
-                pulso,
+                pulso_prompt,
                 recuerdos=recuerdos,
                 motivos_rechazo=motivos_actuales or None,
             )
@@ -789,7 +798,46 @@ class CicloMente:
                 errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
                 if errores_obra:
                     return None, errores_obra, intentos, "rechazada_local"
+        if candidata is not None and pulso.get("idioma_interior"):
+            idioma = str(pulso.get("idioma") or "").strip().lower()
+            if idioma and idioma != idioma_actual():
+                intentos += self._traducir_dialogo(pulso, candidata, idioma)
         return candidata, errores, intentos, estado_local
+
+    def _traducir_dialogo(self, pulso: dict[str, Any], respuesta: dict[str, Any], idioma: str) -> int:
+        campos = campos_hablados(respuesta)
+        if not campos:
+            return 0
+
+        intentos = 0
+        motivo = str(pulso.get("motivo") or "")
+        if self._puede_llamar_modelo(motivo, False):
+            prompt, esquema = preparar_traduccion(campos, idioma)
+            try:
+                intentos = 1
+                bruto = self.modelo.generar(prompt, esquema)
+                self._registrar_coste_llamada(pulso=pulso, prompt=prompt, respuesta=bruto, es_cadena=False)
+                traduccion = json.loads(bruto) if isinstance(bruto, str) else bruto
+                textos = traduccion.get("textos") if isinstance(traduccion, dict) else None
+                if isinstance(textos, list) and len(textos) == len(campos) and all(
+                    isinstance(texto, str) and texto.strip() for texto in textos
+                ):
+                    for (objeto, clave), texto in zip(campos, textos):
+                        objeto[clave] = texto.strip()
+                    return intentos
+            except (ErrorModeloError, PresupuestoTokensAgotadoError, json.JSONDecodeError):
+                pass
+
+        # El juego puede ceder el diálogo a vanilla y conservar el pensamiento del pulso.
+        respuesta.pop("dialogo", None)
+        respuesta.pop("frase", None)
+        self.telemetria.registrar({
+            "tipo": "traduccion_dialogo_omitida",
+            "pulso_id": pulso.get("id"),
+            "epoca": pulso.get("epoca"),
+            "idioma": idioma,
+        })
+        return intentos
 
     def procesar_pulso(
         self,
@@ -799,6 +847,16 @@ class CicloMente:
         es_cadena: bool | None = None,
     ) -> ResultadoPulso:
         """Procesa un pulso individual: estrecha esquema, valida localmente, envía y reformula una vez si hay rechazo."""
+        with para_pulso(pulso.get("idioma_interior") or self.idioma_respaldo):
+            return self._procesar_pulso(pulso, recuerdos=recuerdos, es_cadena=es_cadena)
+
+    def _procesar_pulso(
+        self,
+        pulso: dict[str, Any],
+        *,
+        recuerdos: list[Any] | None,
+        es_cadena: bool | None,
+    ) -> ResultadoPulso:
         pulso_id = int(pulso["id"])
         epoca = str(pulso["epoca"])
         motivo = str(pulso.get("motivo") or "")

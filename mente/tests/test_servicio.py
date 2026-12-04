@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 
 from mente import contrato
 from mente.cliente_motor import ClienteMotor
@@ -122,6 +123,65 @@ def test_bucle_sobrevive_a_caida_temporal_del_motor(tmp_path: Path) -> None:
     assert rc == 0
     assert intentos["n"] >= 2
     assert ciclo.cursor.epoca == "ep-recup"
+
+
+@pytest.mark.parametrize("texto_traducido", ["¿Quieres venir?", ""])
+def test_pulso_del_anfitrion_manda_sobre_el_respaldo_y_el_idioma_del_cliente(
+    tmp_path: Path, texto_traducido: str
+) -> None:
+    personajes = tmp_path / "personajes"
+    personajes.mkdir()
+    (personajes / "leah.voz.md").write_text("Voz española", encoding="utf-8")
+    (personajes / "leah.en.voz.md").write_text("English character voice", encoding="utf-8")
+    cfg = cargar_config(["--assets-dir", str(tmp_path), "--idioma", "es"], env={})
+    motor = MotorSimulado(epoca="ep-idioma")
+    modelo = FakeLLM(respuestas=[
+        {
+            "pensamiento": "I want to take a walk by the lake.",
+            "memoria": {"recordar": ["The water was quiet."]},
+            "dialogo": {
+                "tipo": "pregunta",
+                "texto": "Would you like to come?",
+                "opciones": [
+                    {"id": "si", "texto": "Yes", "respuesta": "Let's go."},
+                    {"id": "no", "texto": "No", "respuesta": "See you later."},
+                ],
+            },
+        },
+        {"textos": [texto_traducido, "Sí", "Vamos.", "No", "Hasta luego."]},
+    ])
+    pulso = {
+        "id": 1,
+        "epoca": "ep-idioma",
+        "personaje": "leah",
+        "motivo": "interlocucion",
+        "escena": "By the lake.",
+    }
+
+    with ClienteMotor(transport=httpx.MockTransport(motor.handler)) as cliente:
+        ciclo, _ = construir_ciclo(cfg, modelo=modelo, cliente=cliente)
+        resultado = ciclo.procesar_pulso(dict(pulso, idioma_interior="en", idioma="es"))
+        ciclo.procesar_pulso(dict(pulso, id=2, idioma_interior="es", idioma="en"))
+        ciclo.procesar_pulso(dict(pulso, id=3, idioma_interior="fr", idioma="en"))
+        ciclo.procesar_pulso(dict(pulso, id=4))
+
+    ingles, traduccion, espanol, frances, respaldo = (llamada.prompt for llamada in modelo.llamadas)
+    assert "the private thought" in ingles.sistema and "English (en)" in ingles.sistema
+    assert "English character voice" in ingles.sistema
+    assert "Player language (en)" in ingles.usuario
+    assert "español (es)" in traduccion.sistema
+    assert resultado.respuesta["pensamiento"] == "I want to take a walk by the lake."
+    assert resultado.respuesta["memoria"]["recordar"] == ["The water was quiet."]
+    if texto_traducido:
+        assert resultado.respuesta["dialogo"]["texto"] == texto_traducido
+        assert resultado.respuesta["dialogo"]["opciones"][0] == {"id": "si", "texto": "Sí", "respuesta": "Vamos."}
+    else:
+        assert "dialogo" not in resultado.respuesta
+    assert "`memoria.reflexiones[].texto` en español (es)" in espanol.sistema
+    assert "Voz española" in espanol.sistema
+    assert "Idioma del jugador (es)" in espanol.usuario
+    assert "`memoria.reflexiones[].texto` en français (fr)" in frances.sistema
+    assert "`memoria.reflexiones[].texto` en español (es)" in respaldo.sistema
 
 
 def test_limites_diarios_pueden_desactivarse_por_entorno_o_cli() -> None:
