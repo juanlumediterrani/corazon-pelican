@@ -19,6 +19,15 @@ La vista de Yuki se renderizó localmente con `salud` y `memoria` de la partida.
 
 Tras volver a abrir el escenario con el juego en castellano, la API publicó `idioma_interior: es-es` en la época `01M90VJHM5BKRHP148282HPFB4`. La escena y el pensamiento y recuerdo aceptados de Elliott para el pulso 1 salieron en castellano.
 
-## Comprobación pendiente en AWS
+## Verificación en AWS
 
-Producción sigue en 0.2.0. Tras desplegar el mod, ambas mentes y el cambio en Yuki, comprobar con un vecino real el idioma del pensamiento y del recuerdo generados, el diálogo dentro de 10 s y el pie del diario de Discord. Dos turnos directos con reintento en una reproducción previa con Bedrock superaron el plazo, por lo que también hay que observar la latencia en producción.
+Corazón Pelican 0.2.1 se activó a las 17:31 (Madrid) después de un checkpoint verificado. El anfitrión siguió en inglés y la API confirmó `idioma_interior: en` con los dos personajes activos. La versión desplegada de Yuki se reconectó a Discord. El diario, renderizado con datos de AWS, mostró `Current thought language: en`.
+
+Se repitió la prueba con un cliente en castellano (`es-es`) en la partida Preview. Ambos personajes generaron pensamientos y recuerdos nuevos en inglés y prepararon diálogo en castellano.
+
+| Personaje | Pulso | Del pulso al registro de respuesta |
+| --- | --- | --- |
+| Leah | 6 | 4,37 s |
+| Elliott | 11 | 3,85 s |
+
+A las 19:50 se abrió en el cliente la afirmación generada para Leah y el anfitrión registró `dialogo_afirmacion`. Los dos turnos anticipados se prepararon dentro del plazo de 10 s. La latencia en turnos con reintento queda en observación. En dos reproducciones previas con Bedrock, estos turnos superaron el plazo.
