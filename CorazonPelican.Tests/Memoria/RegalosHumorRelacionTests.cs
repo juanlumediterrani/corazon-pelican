@@ -7,7 +7,10 @@ using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
 using CorazonPelican.Core.Sensorio.Prosa;
 using CorazonPelican.Core.Tiempo;
+using CorazonPelican.Tests.Contrato;
 using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CorazonPelican.Tests.Memoria;
 
@@ -329,5 +332,107 @@ public class RegalosHumorRelacionTests
         Assert.Contains(resValenciaInvalida.Motivos!, m => m.Codigo == "valencia_invalida");
 
         Assert.Empty(estado.Relaciones);
+    }
+
+    [Fact]
+    public void Multijugador_propaga_nombre_real_del_farmhand_en_escena_regalo_relacion_compromiso_y_memoria()
+    {
+        const string refFarmhand = "farmer:-1375562964767351794";
+        const string nombreFarmhand = "mTx";
+        var perfil = CargarPerfil("leah");
+        var plantillas = CargarPlantillas("leah");
+        var estado = new EstadoPersonaje();
+        var motor = new MotorHabitante(perfil, plantillas, estado)
+        {
+            Epoca = "ep-mp-nombre",
+            MenteHabilitada = true,
+        };
+
+        // Incluso si la observación aún no incluía al jugador en cerca, el turno de regalo lo proyecta con su nombre real.
+        var obsSinJugador = new Observacion(
+            Dia: 23,
+            Hora: 1600,
+            Ubicacion: "Forest",
+            X: 30,
+            Y: 20,
+            Luz: 0.9,
+            Clima: "soleado",
+            Entidades: Array.Empty<EntidadObservada>());
+
+        var reaccion = motor.IniciarTurnoRegalo(
+            obsSinJugador,
+            refFarmhand,
+            nombreFarmhand,
+            "(O)SmokedFish",
+            "Smoked Halibut",
+            GustosRegalo.Gusta,
+            ahoraMs: 1_000);
+
+        var pulsoRegalo = reaccion.Pulso!;
+        Assert.Contains(nombreFarmhand, pulsoRegalo.Escena, StringComparison.Ordinal);
+        Assert.Equal(refFarmhand, pulsoRegalo.Interlocutor?.Ref);
+        Assert.Equal(nombreFarmhand, pulsoRegalo.Interlocutor?.Nombre);
+        Assert.True(pulsoRegalo.Hechos.TryGetValue("regalo_recibido", out var regaloJson));
+        Assert.Equal(refFarmhand, regaloJson.GetProperty("de").GetString());
+        Assert.Equal(nombreFarmhand, regaloJson.GetProperty("de_nombre").GetString());
+        Assert.True(pulsoRegalo.Hechos.TryGetValue("cerca", out var cercaJson));
+        Assert.Contains(cercaJson.EnumerateArray(), e =>
+            e.GetProperty("ref").GetString() == refFarmhand
+            && e.GetProperty("nombre").GetString() == nombreFarmhand);
+
+        var jsonOpts = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+        var nodoRegalo = System.Text.Json.JsonSerializer.SerializeToNode(pulsoRegalo, jsonOpts);
+        Assert.True(Esquemas.EsValido("pulso", nodoRegalo));
+
+        var epId = pulsoRegalo.Humor!.OrigenDiario.Single();
+        var resAplicada = motor.AplicarRespuesta(pulsoRegalo, new Respuesta
+        {
+            Epoca = pulsoRegalo.Epoca,
+            BasadaEn = pulsoRegalo.Id,
+            Pensamiento = $"{nombreFarmhand} me sorprendió con un detalle.",
+            Frase = $"Gracias por el detalle, {nombreFarmhand}.",
+            Actos = new List<Acto>
+            {
+                new() { Tipo = TiposActo.AceptaRegalo, Objeto = "Smoked Halibut", Gusto = GustosRegalo.Gusta },
+                new() { Tipo = TiposActo.Cita, Para = refFarmhand, Lugar = "tu_casa", Cuando = new TiempoJuego { Dia = 24, Hora = 1200 } },
+            },
+            Relacion = new ImpresionRelacionPropuesta
+            {
+                Con = refFarmhand,
+                Impresion = $"{nombreFarmhand} me trajo Smoked Halibut.",
+                OrigenDiario = new List<string> { epId },
+            },
+        });
+        Assert.True(
+            resAplicada.Estado == Resultado.Aceptada,
+            string.Join("; ", resAplicada.Motivos?.Select(m => $"{m.Codigo}:{m.Campo}={m.Prosa}") ?? Array.Empty<string>()));
+        Assert.Equal(nombreFarmhand, estado.Relaciones[refFarmhand].Nombre);
+
+        // El diálogo en el mismo día o en pulso nuevo conserva Nombre en relaciones, compromisos e instantánea de memoria.
+        var pulsoSiguiente = motor.IniciarTurnoDialogo(
+            obsSinJugador with { Dia = 23, Hora = 1800 },
+            refFarmhand,
+            string.Empty,
+            ahoraMs: 2_000).Pulso!;
+
+        Assert.Equal(nombreFarmhand, pulsoSiguiente.Interlocutor?.Nombre);
+        var relPulso = Assert.Single(pulsoSiguiente.Relaciones!);
+        Assert.Equal(refFarmhand, relPulso.Con);
+        Assert.Equal(nombreFarmhand, relPulso.Nombre);
+        var compPulso = Assert.Single(pulsoSiguiente.CompromisosProximos!);
+        Assert.Equal(refFarmhand, compPulso.Con);
+        Assert.Equal(nombreFarmhand, compPulso.Nombre);
+        var nodoSig = System.Text.Json.JsonSerializer.SerializeToNode(pulsoSiguiente, jsonOpts);
+        Assert.True(Esquemas.EsValido("pulso", nodoSig));
+
+        var memoriaApi = motor.ConstruirInstantaneaMemoria();
+        Assert.Equal(nombreFarmhand, memoriaApi.Relaciones[refFarmhand].Nombre);
+        Assert.Equal(nombreFarmhand, Assert.Single(memoriaApi.Compromisos).Nombre);
+
+        // Al vencer el compromiso, diario y recuerdo nombran a "mTx" en vez del ref técnico crudo.
+        var compromiso = Assert.Single(estado.Compromisos);
+        Assert.True(GestorCompromisos.MarcarIncumplido(estado, compromiso, new TiempoJuego { Dia = 24, Hora = 1210 }));
+        Assert.Contains(estado.Diario, ep => ep.ResumenProsa.Contains(nombreFarmhand, StringComparison.Ordinal) && !ep.ResumenProsa.Contains(refFarmhand, StringComparison.Ordinal));
+        Assert.Contains(estado.Recuerdos, rec => rec.Texto.Contains(nombreFarmhand, StringComparison.Ordinal) && !rec.Texto.Contains(refFarmhand, StringComparison.Ordinal));
     }
 }

@@ -318,7 +318,7 @@ namespace CorazonPelican.Modules
 
                 var dia = consumo.Dia > 0 ? consumo.Dia : CalendarioJuego.DiaJuegoActual();
                 var farmerRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(e.FromPlayerID);
-                var farmerName = string.IsNullOrWhiteSpace(consumo.FarmerName) ? farmerRef : consumo.FarmerName;
+                var farmerName = ObservadorJuego.ResolverNombreGranjero(null, e.FromPlayerID, consumo.FarmerName);
                 var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
 
                 var eleccion = motor.RegistrarConsumoDialogoInstantaneo(
@@ -374,7 +374,7 @@ namespace CorazonPelican.Modules
                 var obs = this.ObtenerObservacionParaNpc(personajeId, motor, npc);
                 var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
                 var interlocutorRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(e.FromPlayerID);
-                var interlocutorNombre = string.IsNullOrWhiteSpace(solicitud.FarmerName) ? "granjero" : solicitud.FarmerName;
+                var interlocutorNombre = ObservadorJuego.ResolverNombreGranjero(null, e.FromPlayerID, solicitud.FarmerName);
                 this.SuscribirResultadoDialogoSiFalta(personajeId, motor);
 
                 var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
@@ -455,7 +455,7 @@ namespace CorazonPelican.Modules
 
                 var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
                 var interlocutorRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(e.FromPlayerID);
-                var interlocutorNombre = string.IsNullOrWhiteSpace(solicitud!.FarmerName) ? "granjero" : solicitud.FarmerName;
+                var interlocutorNombre = ObservadorJuego.ResolverNombreGranjero(null, e.FromPlayerID, solicitud!.FarmerName);
                 this.SuscribirResultadoDialogoSiFalta(personajeId, motor);
 
                 var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
@@ -1539,7 +1539,7 @@ namespace CorazonPelican.Modules
                         new RegaloSolicitudRemota
                         {
                             NpcName = captura.NpcName,
-                            FarmerName = captura.Giver.Name,
+                            FarmerName = ObservadorJuego.ResolverNombreGranjero(captura.Giver, captura.Giver.UniqueMultiplayerID),
                             ObjetoId = captura.ObjetoId ?? string.Empty,
                             ObjetoNombre = captura.ObjetoNombre,
                             Gusto = captura.Gusto,
@@ -1560,13 +1560,14 @@ namespace CorazonPelican.Modules
             var obs = this.ObtenerObservacionParaNpc(captura.PersonajeId, motor, npc);
             var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
             var giverRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(captura.Giver.UniqueMultiplayerID);
+            var giverNombre = ObservadorJuego.ResolverNombreGranjero(captura.Giver, captura.Giver.UniqueMultiplayerID);
             this.SuscribirResultadoDialogoSiFalta(captura.PersonajeId, motor);
 
             var enEvento = Game1.CurrentEvent != null || Game1.isFestival();
             var reaccion = motor.IniciarTurnoRegalo(
                 obs,
                 giverRef,
-                captura.Giver.Name,
+                giverNombre,
                 captura.ObjetoId,
                 captura.ObjetoNombre,
                 captura.Gusto,
@@ -1636,6 +1637,7 @@ namespace CorazonPelican.Modules
                 this.clienteUltimoPorNpc[(diaActual, npc.Name)] = mensajeLimpio;
             }
 
+            var whoNombre = ObservadorJuego.ResolverNombreGranjero(who, who.UniqueMultiplayerID);
             if (Context.IsMainPlayer && motor is not null)
             {
                 var farmerRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(who.UniqueMultiplayerID);
@@ -1644,7 +1646,7 @@ namespace CorazonPelican.Modules
                     diaActual,
                     Game1.timeOfDay,
                     farmerRef,
-                    who.Name,
+                    whoNombre,
                     opcionId,
                     mensajeLimpio,
                     ahoraMs);
@@ -1662,7 +1664,7 @@ namespace CorazonPelican.Modules
                 new DialogoConsumidoRemoto
                 {
                     NpcName = npc.Name,
-                    FarmerName = who.Name,
+                    FarmerName = whoNombre,
                     Dia = diaActual,
                     OpcionId = opcionId,
                     UltimoMensaje = mensajeLimpio,

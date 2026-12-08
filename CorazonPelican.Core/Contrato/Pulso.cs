@@ -91,6 +91,7 @@ namespace CorazonPelican.Core.Contrato
     {
         [JsonPropertyName("id")] public string Id { get; set; } = "";
         [JsonPropertyName("con")] public string Con { get; set; } = "";
+        [JsonPropertyName("nombre")] public string? Nombre { get; set; }
         [JsonPropertyName("prosa")] public string Prosa { get; set; } = "";
         [JsonPropertyName("plazo_juego")] public TiempoJuego PlazoJuego { get; set; } = new();
     }
@@ -98,6 +99,7 @@ namespace CorazonPelican.Core.Contrato
     public sealed class Interlocutor
     {
         [JsonPropertyName("ref")] public string Ref { get; set; } = "";
+        [JsonPropertyName("nombre")] public string? Nombre { get; set; }
         [JsonPropertyName("texto")] public string Texto { get; set; } = "";
     }
 }

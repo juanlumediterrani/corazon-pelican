@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using CorazonPelican.Core.Sensorio;
 using Microsoft.Xna.Framework;
 using StardewValley;
@@ -63,6 +64,69 @@ namespace CorazonPelican.Adaptador
             {
                 RegalosDelDia.Clear();
             }
+        }
+
+        internal static string ResolverNombreGranjero(
+            Farmer? granjero,
+            long? playerId = null,
+            string? nombreExplicito = null)
+        {
+            static bool EsNombreValido(string? candidato)
+            {
+                if (string.IsNullOrWhiteSpace(candidato))
+                {
+                    return false;
+                }
+
+                var limpio = candidato.Trim();
+                if (limpio.StartsWith("farmer:", StringComparison.OrdinalIgnoreCase)
+                    || limpio.StartsWith("npc:", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                return !string.Equals(limpio, "granjero", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(limpio, "farmer", StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (EsNombreValido(nombreExplicito))
+            {
+                return nombreExplicito!.Trim();
+            }
+
+            if (granjero is not null)
+            {
+                if (EsNombreValido(granjero.Name))
+                {
+                    return granjero.Name.Trim();
+                }
+
+                if (EsNombreValido(granjero.displayName))
+                {
+                    return granjero.displayName.Trim();
+                }
+            }
+
+            var idEfectivo = playerId ?? granjero?.UniqueMultiplayerID;
+            if (idEfectivo is long pid)
+            {
+                var encontrado = Game1.GetPlayer(pid, onlyOnline: false)
+                    ?? Game1.getAllFarmers()?.FirstOrDefault(x => x is not null && x.UniqueMultiplayerID == pid);
+                if (encontrado is not null)
+                {
+                    if (EsNombreValido(encontrado.Name))
+                    {
+                        return encontrado.Name.Trim();
+                    }
+
+                    if (EsNombreValido(encontrado.displayName))
+                    {
+                        return encontrado.displayName.Trim();
+                    }
+                }
+            }
+
+            return TextosMotor.T("granjero");
         }
 
         public Observacion Observar(NPC npc, GameLocation? ubicacion = null)
@@ -139,7 +203,7 @@ namespace CorazonPelican.Adaptador
 
                 var pos = granjero.TilePoint;
                 var referencia = IdentidadesObservacion.Granjero(granjero.UniqueMultiplayerID);
-                var nombre = string.IsNullOrWhiteSpace(granjero.Name) ? TextosMotor.T("granjero") : granjero.Name;
+                var nombre = ResolverNombreGranjero(granjero, granjero.UniqueMultiplayerID);
                 int? corazones = string.IsNullOrEmpty(npc.Name) ? null : granjero.getFriendshipHeartLevelForNPC(npc.Name);
                 var visible = LineaVision.HayLineaVision(casillaNpc.X, casillaNpc.Y, pos.X, pos.Y, esOpaco);
                 var distancia = EntidadObservada.CalcularDistancia(casillaNpc.X, casillaNpc.Y, pos.X, pos.Y);

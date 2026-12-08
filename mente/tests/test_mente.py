@@ -840,7 +840,7 @@ def test_el_nombre_visible_no_decide_si_una_entidad_es_persona():
     ]
     prompt = ensamblar_prompt(VOZ_LEAH, {"hechos": {"entidades": entidades}})
     assert "objeto: Dandelion (`obj:Town:2,3:22`)" in prompt.usuario
-    assert "granjero: Dandelion (`farmer:42`)" in prompt.usuario
+    assert "persona: Dandelion (`farmer:42`)" in prompt.usuario
 
 
 def test_la_talla_solo_admite_las_opciones_del_anfitrion():

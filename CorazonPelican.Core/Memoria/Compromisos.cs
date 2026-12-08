@@ -261,13 +261,14 @@ namespace CorazonPelican.Core.Memoria
 
             var dia = Math.Max(1, ahora.Dia);
             var hora = Math.Clamp(ahora.Hora, HoraJuego.InicioDia, HoraJuego.FinDia);
-            var resumenEp = TextosMotor.F("Venció el plazo de tu compromiso con {0} ({1}) sin poder cumplirlo.", compromiso.Destinatario, compromiso.Objeto);
+            var nombreDest = GestorRelaciones.ResolverNombreConocido(compromiso.Destinatario, estado) ?? compromiso.Destinatario;
+            var resumenEp = TextosMotor.F("Venció el plazo de tu compromiso con {0} ({1}) sin poder cumplirlo.", nombreDest, compromiso.Objeto);
             var entidades = string.IsNullOrWhiteSpace(compromiso.Destinatario)
                 ? null
                 : new[] { compromiso.Destinatario };
             var episodio = estado.AgregarEpisodio(dia, hora, resumenEp, 0.85, entidades);
             estado.AgregarRecuerdo(
-                TextosMotor.F("Incumplí mi promesa ({0}) con {1} y debería disculparme cuando le vea.", compromiso.Objeto, compromiso.Destinatario),
+                TextosMotor.F("Incumplí mi promesa ({0}) con {1} y debería disculparme cuando le vea.", compromiso.Objeto, nombreDest),
                 0.85,
                 new[] { episodio.Id });
             return true;
@@ -281,7 +282,8 @@ namespace CorazonPelican.Core.Memoria
             EstadoPersonaje estado,
             IEnumerable<string>? presentes = null,
             string? interlocutorRef = null,
-            int diaFallback = 1)
+            int diaFallback = 1,
+            IReadOnlyDictionary<string, string>? nombresConocidos = null)
         {
             if (estado is null)
             {
@@ -322,6 +324,7 @@ namespace CorazonPelican.Core.Memoria
                 {
                     Id = c.Id,
                     Con = c.Destinatario,
+                    Nombre = GestorRelaciones.ResolverNombreConocido(c.Destinatario, estado, nombresConocidos: nombresConocidos),
                     Prosa = prosa,
                     PlazoJuego = new TiempoJuego
                     {

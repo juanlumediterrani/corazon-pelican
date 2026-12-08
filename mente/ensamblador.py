@@ -15,6 +15,7 @@ Reglas de respuesta (contrato P-11):
 - Responde exclusivamente con un objeto JSON válido que cumpla el esquema proporcionado.
 - El campo `pensamiento` va siempre primero: es prosa privada en primera persona; el juego nunca lo ejecuta.
 - Decide en los campos efectivos (`intencion.plan`, `intencion.cambios_rutina`, `actos`, `agenda`) usando únicamente acciones, lugares, referencias (`ref`), hitos y obras que figuren en el pulso actual. Nunca inventes un lugar ni un identificador que no esté en el apéndice o en tus recuerdos.
+- Dirígete a cada persona por su nombre propio cuando figure en la escena o el apéndice (nunca uses el identificador técnico `farmer:...` ni apodos genéricos como «Granjero» o «Farmer» en tu prosa, diálogo o recuerdos; reserva los identificadores `ref` únicamente para los campos de ID del JSON).
 - Omite `intencion` si no vas a realizar ninguna acción física (`intencion.plan` nunca puede ir vacío).
 - El campo `actos` solo admite actos de habla sociales (`promete`, `regala`, `vende`, `cita`, `ensena`, `rechaza`, `acepta_regalo`), nunca acciones físicas como `ir_a` o `sentarse`.
 - Si lo que quieres no tiene identificador en el apéndice, elige entre las opciones disponibles o renuncia en tus propias palabras.
@@ -63,6 +64,78 @@ def _formatear_tiempo_juego(tiempo: dict[str, Any] | None) -> str:
     return t("día {dia}, {hora}").format(dia=tiempo.get('dia', '?'), hora=_formatear_hora(int(tiempo.get('hora', 0))))
 
 
+_NOMBRES_GENERICOS_PERSONA = frozenset({"granjero", "farmer", "alguien", "someone"})
+
+
+def _es_nombre_persona_valido(valor: Any, ref: str | None = None) -> bool:
+    if not isinstance(valor, str):
+        return False
+    limpio = valor.strip()
+    if not limpio or (ref and limpio == ref):
+        return False
+    bajo = limpio.lower()
+    if bajo.startswith(("farmer:", "npc:")):
+        return False
+    return bajo not in _NOMBRES_GENERICOS_PERSONA
+
+
+def _construir_mapa_nombres(pulso: dict[str, Any]) -> dict[str, str]:
+    nombres: dict[str, str] = {}
+
+    def registrar(ref: Any, nombre_cand: Any) -> None:
+        if isinstance(ref, str) and ref and _es_nombre_persona_valido(nombre_cand, ref):
+            nombres.setdefault(ref, str(nombre_cand).strip())
+
+    inter = pulso.get("interlocutor")
+    if isinstance(inter, dict):
+        registrar(inter.get("ref"), inter.get("nombre"))
+
+    hechos = pulso.get("hechos") or {}
+    regalo = hechos.get("regalo_recibido")
+    if isinstance(regalo, dict):
+        registrar(regalo.get("de"), regalo.get("de_nombre"))
+
+    for ent in hechos.get("cerca") or []:
+        if isinstance(ent, dict):
+            registrar(ent.get("ref"), ent.get("nombre"))
+
+    for ent in hechos.get("entidades") or []:
+        if isinstance(ent, dict) and isinstance(ent.get("id"), str):
+            ref = ent["id"]
+            if ref.startswith(("farmer:", "npc:")):
+                registrar(ref, ent.get("prosa"))
+
+    for rel in pulso.get("relaciones") or []:
+        if isinstance(rel, dict):
+            registrar(rel.get("con"), rel.get("nombre"))
+
+    for comp in pulso.get("compromisos_proximos") or []:
+        if isinstance(comp, dict):
+            registrar(comp.get("con"), comp.get("nombre"))
+
+    return nombres
+
+
+def _etiquetar_persona(
+    ref: Any,
+    nombres: dict[str, str],
+    nombre_explicito: Any = None,
+) -> str:
+    ref_txt = ref.strip() if isinstance(ref, str) and ref.strip() else ""
+    if _es_nombre_persona_valido(nombre_explicito, ref_txt):
+        nombre_txt = str(nombre_explicito).strip()
+    elif ref_txt and _es_nombre_persona_valido(nombres.get(ref_txt), ref_txt):
+        nombre_txt = nombres[ref_txt]
+    else:
+        nombre_txt = ""
+
+    if nombre_txt:
+        return f"{nombre_txt} (`{ref_txt}`)" if ref_txt else nombre_txt
+    if ref_txt:
+        return f"`{ref_txt}`"
+    return t("alguien")
+
+
 def _formatear_hechos(hechos: dict[str, Any]) -> list[str]:
     lineas: list[str] = []
     if "energia" in hechos:
@@ -70,7 +143,13 @@ def _formatear_hechos(hechos: dict[str, Any]) -> list[str]:
     cerca = hechos.get("cerca") or []
     if cerca:
         for ent in cerca:
-            partes = [f"{ent.get('ref')} ({ent.get('nombre')})"]
+            ref = ent.get("ref")
+            nom = ent.get("nombre")
+            if _es_nombre_persona_valido(nom, ref):
+                etiq = f"{str(nom).strip()} (`{ref}`)" if ref else str(nom).strip()
+            else:
+                etiq = f"`{ref}`" if ref else str(nom or t("alguien"))
+            partes = [etiq]
             if "corazones" in ent:
                 partes.append(t("{n} corazones").format(n=ent['corazones']))
             if "distancia" in ent:
@@ -80,7 +159,7 @@ def _formatear_hechos(hechos: dict[str, Any]) -> list[str]:
         lineas.append(t("- cerca: nadie"))
     for clave in sorted(hechos):
         if clave == "entidades" and isinstance(hechos[clave], list):
-            categorias = {"obj": t("objeto"), "mueble": t("mueble"), "npc": t("habitante"), "farmer": t("granjero"),
+            categorias = {"obj": t("objeto"), "mueble": t("mueble"), "npc": t("habitante"), "farmer": t("persona"),
                           "suceso": t("suceso"), "animal": t("animal"), "mascota": t("mascota"),
                           "terreno": t("terreno"), "agua": t("terreno")}
             for entidad in hechos[clave]:
@@ -166,6 +245,7 @@ def ensamblar_prompt(
         idiomas_salida.append(regla_dialogo)
 
     secciones: list[str] = []
+    nombres = _construir_mapa_nombres(pulso)
 
     encabezado = [
         f"Pulso #{pulso.get('id')} · motivo={pulso.get('motivo')} · {_formatear_tiempo_juego(pulso.get('tiempo_juego'))}"
@@ -181,7 +261,12 @@ def ensamblar_prompt(
 
     if pulso.get("interlocutor"):
         inter = pulso["interlocutor"]
-        bloque_inter = [f"De `{inter.get('ref')}`: \"{inter.get('texto', '')}\""]
+        bloque_inter = [
+            t('De {persona}: "{texto}"').format(
+                persona=_etiquetar_persona(inter.get("ref"), nombres, inter.get("nombre")),
+                texto=inter.get("texto", ""),
+            )
+        ]
         if "caduca_en_ms" in pulso:
             bloque_inter.append(t("(Caduca en {ms} ms)").format(ms=pulso['caduca_en_ms']))
         secciones.append(t("## Interlocutor") + "\n" + " ".join(bloque_inter))
@@ -192,10 +277,10 @@ def ensamblar_prompt(
     regalo = hechos.get("regalo_recibido")
     if isinstance(regalo, dict) and regalo.get("objeto"):
         gusto = str(regalo.get("gusto") or "neutral")
-        de_ref = str(regalo.get("de") or t("alguien"))
+        de_persona = _etiquetar_persona(regalo.get("de"), nombres, regalo.get("de_nombre"))
         secciones.append(
             t("## Regalo recibido") + "\n"
-            + t("De `{de}`: «{objeto}» (gusto: `{gusto}`). ").format(de=de_ref, objeto=regalo['objeto'], gusto=gusto)
+            + t("De {de}: «{objeto}» (gusto: `{gusto}`). ").format(de=de_persona, objeto=regalo['objeto'], gusto=gusto)
             + t("Responde con tu voz y humor, puedes confirmar con `acepta_regalo` y, si hay episodios del día, actualizar `humor` o `relacion`.")
         )
 
@@ -256,7 +341,7 @@ def ensamblar_prompt(
     if huella.get("prosa"):
         lineas_huella.append(huella["prosa"])
     for ent in huella.get("entidades") or []:
-        lineas_huella.append(t("- `{ref}` (atención {atencion})").format(ref=ent['ref'], atencion=ent['atencion']))
+        lineas_huella.append(t("- {ref} (atención {atencion})").format(ref=_etiquetar_persona(ent['ref'], nombres), atencion=ent['atencion']))
     secciones.append(t("## Huella de atención") + "\n" + "\n".join(lineas_huella))
 
     if pulso.get("intencion_activa"):
@@ -273,7 +358,12 @@ def ensamblar_prompt(
     compromisos = pulso.get("compromisos_proximos") or []
     if compromisos:
         lineas_comp = [
-            t("- `{id}` con `{con}` ({plazo}): {prosa}").format(id=c['id'], con=c['con'], plazo=_formatear_tiempo_juego(c.get('plazo_juego')), prosa=c['prosa'])
+            t("- `{id}` con {con} ({plazo}): {prosa}").format(
+                id=c['id'],
+                con=_etiquetar_persona(c.get('con'), nombres, c.get('nombre')),
+                plazo=_formatear_tiempo_juego(c.get('plazo_juego')),
+                prosa=c['prosa'],
+            )
             for c in compromisos
         ]
         secciones.append(t("## Compromisos próximos") + "\n" + "\n".join(lineas_comp))
@@ -312,7 +402,8 @@ def ensamblar_prompt(
                 continue
             ultima = rel.get("ultima_vez")
             marca_tiempo = f" ({_formatear_tiempo_juego(ultima)})" if isinstance(ultima, dict) else ""
-            lineas_rel.append(f"- `{rel.get('con')}`{marca_tiempo}: {rel['impresion']}")
+            persona_rel = _etiquetar_persona(rel.get("con"), nombres, rel.get("nombre"))
+            lineas_rel.append(f"- {persona_rel}{marca_tiempo}: {rel['impresion']}")
         if lineas_rel:
             secciones.append(t("## Tu impresión de los demás") + "\n" + "\n".join(lineas_rel))
 

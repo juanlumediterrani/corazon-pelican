@@ -90,6 +90,7 @@ namespace CorazonPelican.Core.Contrato
     public sealed class RelacionPulso
     {
         [JsonPropertyName("con")] public string Con { get; set; } = "";
+        [JsonPropertyName("nombre")] public string? Nombre { get; set; }
         [JsonPropertyName("impresion")] public string Impresion { get; set; } = "";
         [JsonPropertyName("ultima_vez")] public TiempoJuego? UltimaVez { get; set; }
     }
