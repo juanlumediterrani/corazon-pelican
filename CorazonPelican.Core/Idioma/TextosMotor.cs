@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using System.Threading;
 
 namespace CorazonPelican.Core.Idioma
 {
@@ -49,18 +50,46 @@ namespace CorazonPelican.Core.Idioma
     /// </summary>
     public static class TextosMotor
     {
+        private static readonly AsyncLocal<TablaTextos?> ambitoLocal = new();
         private static TablaTextos actual = TablaTextos.Espanol;
 
-        public static TablaTextos Actual => actual;
+        public static TablaTextos Actual => ambitoLocal.Value ?? actual;
 
-        public static string Idioma => actual.Idioma;
+        public static string Idioma => Actual.Idioma;
 
         public static void Configurar(TablaTextos tabla) => actual = tabla ?? TablaTextos.Espanol;
 
         public static void Restablecer() => actual = TablaTextos.Espanol;
 
-        public static string T(string espanol) => actual.T(espanol);
+        /// <summary>Aplica una tabla de textos únicamente al flujo de ejecución actual (aislamiento en pruebas paralelas).</summary>
+        public static IDisposable UsarEnAmbito(TablaTextos tabla)
+        {
+            var anterior = ambitoLocal.Value;
+            ambitoLocal.Value = tabla ?? TablaTextos.Espanol;
+            return new AmbitoTextos(anterior);
+        }
 
-        public static string F(string formatoEspanol, params object?[] argumentos) => actual.F(formatoEspanol, argumentos);
+        public static string T(string espanol) => Actual.T(espanol);
+
+        public static string F(string formatoEspanol, params object?[] argumentos) => Actual.F(formatoEspanol, argumentos);
+
+        private sealed class AmbitoTextos : IDisposable
+        {
+            private readonly TablaTextos? anterior;
+            private bool liberado;
+
+            public AmbitoTextos(TablaTextos? anterior) => this.anterior = anterior;
+
+            public void Dispose()
+            {
+                if (this.liberado)
+                {
+                    return;
+                }
+
+                this.liberado = true;
+                ambitoLocal.Value = this.anterior;
+            }
+        }
     }
 }

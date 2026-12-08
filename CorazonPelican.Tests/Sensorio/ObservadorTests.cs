@@ -1,7 +1,15 @@
 using System.Text.Json;
+using CorazonPelican.Core.Atencion;
+using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Idioma;
+using CorazonPelican.Core.Memoria;
+using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
+using CorazonPelican.Core.Sensorio.Prosa;
 using CorazonPelican.Core.Tiempo;
 using CorazonPelican.Tests.Simulacion;
+using Newtonsoft.Json;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace CorazonPelican.Tests.Sensorio;
 
@@ -140,7 +148,9 @@ public class ObservadorTests
         Assert.Equal(0.6, LuzAmbiental.Calcular(1900, "soleado", esExterior: true), precision: 3);
         Assert.Equal(LuzAmbiental.LuzNoche, LuzAmbiental.Calcular(2100, "soleado", esExterior: true));
         Assert.True(LuzAmbiental.Calcular(1200, "tormenta", esExterior: true) < LuzAmbiental.Calcular(1200, "soleado", esExterior: true));
-        Assert.Equal(LuzAmbiental.LuzInterior, LuzAmbiental.Calcular(2200, "tormenta", esExterior: false));
+        Assert.Equal(LuzAmbiental.LuzInterior, LuzAmbiental.Calcular(1200, "tormenta", esExterior: false));
+        Assert.Equal(LuzAmbiental.LuzInteriorNoche, LuzAmbiental.Calcular(2200, "tormenta", esExterior: false));
+        Assert.Equal(LuzAmbiental.LuzInteriorMadrugada, LuzAmbiental.Calcular(2550, "soleado", esExterior: false));
 
         var suceso = new SucesoObservado(
             IdentidadesObservacion.Suceso("regalo", "68", "1", "1"),
@@ -193,5 +203,78 @@ public class ObservadorTests
         Assert.Equal("agua:Forest:orilla", IdentidadesObservacion.AguaZona("Forest"));
         Assert.Equal("agua:Mountain:lago", IdentidadesObservacion.AguaZona("Mountain", "lago"));
         Assert.Equal("terreno:Forest:arbol", IdentidadesObservacion.TerrenoZona("Forest", "arbol"));
+    }
+
+    [Fact]
+    public void Calendario_noche_tardia_energia_circadiana_i18n_y_dedup_objetos_son_coherentes()
+    {
+        Assert.Equal(("primavera", 1, 1, "Mon"), PlantillasProsa.CalendarioDe(1));
+        Assert.Equal(("verano", 1, 1, "Mon"), PlantillasProsa.CalendarioDe(29));
+        Assert.Equal(PlantillasProsa.FranjaNocheTardia, PlantillasProsa.ClaveFranja(2550));
+        Assert.Equal("madrugada", PlantillasProsa.ClaveFranja(530));
+        Assert.True(EstadoAtencion.EnergiaPorHora(2150) < 0.35);
+        Assert.Equal(1.0, EstadoAtencion.EnergiaPorHora(900));
+
+        var tablaEn = TablaTextos.DesdeJson("en", File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "i18n", "motor.en.json")));
+        using (TextosMotor.UsarEnAmbito(tablaEn))
+        {
+            var perfil = JsonConvert.DeserializeObject<PerfilPersonaje>(
+                File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.en.json")))!;
+            var plantillas = PlantillasProsa.DesdeJson(
+                File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.en.plantillas.json")));
+
+            var fraseGesto = GeneradorAccion.GenerarAccion(
+                new PasoPlan { Accion = "gesto", Tipo = "pensativa" },
+                29,
+                plantillas);
+            Assert.Contains("thoughtfulness", fraseGesto);
+            Assert.DoesNotContain("pensativa", fraseGesto);
+            Assert.Equal("a moment", GeneradorAccion.FormatearTiempo(0));
+
+            var estado = new EstadoPersonaje();
+            var pulso = new Pulso
+            {
+                Id = 1,
+                Epoca = "e-i18n",
+                Personaje = perfil.Id,
+                Motivo = "deriva",
+                TiempoJuego = new TiempoJuego { Dia = 29, Hora = 2550 },
+            };
+            GestorPortafolio.AplicarPropuesta(estado, perfil, pulso, new ObraPropuesta
+            {
+                Formato = "boceto",
+                Estado = "en_curso",
+                Decision = new DecisionObra
+                {
+                    Titulo = "Summer Sketch",
+                    Tema = "night light",
+                    Composicion = "minimal",
+                    Paleta = "indigo",
+                    Nota = "quick study",
+                },
+            });
+            Assert.Contains("You have started preparing", estado.Diario[^1].ResumenProsa);
+
+            var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "e-dedup" };
+            var obs1 = new Observacion(29, 1200, "Forest", 33, 25, 1.0, "soleado", new[]
+            {
+                new EntidadObservada("obj:Forest:33,24:(O)674", CategoriaEntidad.Objeto, "Weeds", "Forest", 33, 24, new[] { "objeto" }, Visible: true, Distancia: 1),
+            });
+            var obs2 = new Observacion(29, 1200, "Forest", 33, 25, 1.0, "soleado", new[]
+            {
+                new EntidadObservada("obj:Forest:34,25:(O)676", CategoriaEntidad.Objeto, "Weeds", "Forest", 34, 25, new[] { "objeto" }, Visible: true, Distancia: 1),
+            });
+            motor.ProcesarPaso(obs1, null, 1_000, 1.0);
+            motor.ProcesarPaso(obs2, null, 2_000, 1.0);
+            Assert.Single(motor.Bufer.Entradas, e => e.Prosa.Contains("Weeds", StringComparison.Ordinal));
+
+            var obsNight = new Observacion(29, 2550, "Forest", 33, 25, 0.2, "soleado", Array.Empty<EntidadObservada>());
+            var escenaNightHold = motor.PrevisualizarEscena(obsNight);
+            Assert.Contains("summer", escenaNightHold.Escena);
+            Assert.True(
+                escenaNightHold.Escena.Contains("midnight", StringComparison.Ordinal)
+                || escenaNightHold.Escena.Contains("late", StringComparison.Ordinal));
+            Assert.Equal("baja", escenaNightHold.Apendice.Energia);
+        }
     }
 }

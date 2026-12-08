@@ -36,7 +36,7 @@ namespace CorazonPelican.Core.Sensorio.Prosa
                 ? nombre
                 : paso.Objetivo ?? "";
             var obra = paso.Obra == "nueva" ? TextosMotor.T("una obra nueva") : (paso.Obra ?? TextosMotor.T("el cuaderno"));
-            var tipo = paso.Tipo ?? "";
+            var tipo = string.IsNullOrWhiteSpace(paso.Tipo) ? "" : TextosMotor.T(paso.Tipo);
             var texto = paso.Texto ?? "";
             var duracion = (paso.DuracionMin ?? 10).ToString();
 
@@ -154,7 +154,7 @@ namespace CorazonPelican.Core.Sensorio.Prosa
         {
             if (minutos <= 0)
             {
-                return "un instante";
+                return TextosMotor.T("un instante");
             }
 
             if (minutos == 1)

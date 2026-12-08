@@ -10,7 +10,9 @@
     "estado": { "enum": ["en_curso", "terminada", "descartada", "regalada", "vendida"] },
     "intentos": { "type": "integer", "minimum": 0 },
     "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
-    "precio": { "type": "integer", "minimum": 0 }
+    "precio": { "type": "integer", "minimum": 0 },
+    "autocritica": { "$ref": "comun.schema.json#/$defs/prosa" },
+    "creado_en": { "$ref": "comun.schema.json#/$defs/tiempoJuego" }
   },
   "required": ["obra_id", "formato", "decision", "estado", "intentos"],
   "additionalProperties": false

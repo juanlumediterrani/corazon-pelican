@@ -316,7 +316,7 @@ namespace CorazonPelican.Modules
                     return;
                 }
 
-                var dia = Math.Max(1, consumo.Dia > 0 ? consumo.Dia : (Game1.Date?.TotalDays ?? 1));
+                var dia = consumo.Dia > 0 ? consumo.Dia : CalendarioJuego.DiaJuegoActual();
                 var farmerRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(e.FromPlayerID);
                 var farmerName = string.IsNullOrWhiteSpace(consumo.FarmerName) ? farmerRef : consumo.FarmerName;
                 var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
@@ -361,7 +361,7 @@ namespace CorazonPelican.Modules
                 }
 
                 var npc = Game1.getCharacterFromName(motor.Perfil.Npc);
-                var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                var dia = CalendarioJuego.DiaJuegoActual();
                 var gusto = GustosRegalo.Normalizar(solicitud.Gusto) ?? GustosRegalo.Neutral;
                 ObservadorJuego.RegistrarRegaloRecibido(
                     dia,
@@ -444,7 +444,7 @@ namespace CorazonPelican.Modules
                 var obs = this.context.ProveedorObservacion?.Invoke(personajeId)
                     ?? motor.UltimaObservacion
                     ?? new Observacion(
-                        Math.Max(1, Game1.Date?.TotalDays ?? 1),
+                        CalendarioJuego.DiaJuegoActual(),
                         Game1.timeOfDay,
                         npc?.currentLocation?.NameOrUniqueName ?? string.Empty,
                         npc?.TilePoint.X ?? 0,
@@ -515,7 +515,7 @@ namespace CorazonPelican.Modules
                     return;
                 }
 
-                var dia = Math.Max(1, iniciativa.Dia > 0 ? iniciativa.Dia : (Game1.Date?.TotalDays ?? 1));
+                var dia = iniciativa.Dia > 0 ? iniciativa.Dia : CalendarioJuego.DiaJuegoActual();
                 var instantaneo = ProtocoloMultijugador.ResolverDialogoDesdeInstantaneas(
                     dia,
                     Game1.player.UniqueMultiplayerID,
@@ -636,7 +636,7 @@ namespace CorazonPelican.Modules
             }
 
             var ahoraMs = this.context.RelojMs?.Invoke() ?? 0;
-            var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+            var dia = CalendarioJuego.DiaJuegoActual();
             var hora = Game1.timeOfDay;
 
             foreach (var personajeId in this.turnosActivos.Keys.ToList())
@@ -1138,7 +1138,7 @@ namespace CorazonPelican.Modules
 
                 // 7. Diálogo precalculado al detectar jugador (afirmación o pregunta con opciones y vuelta)
                 // o repetición de la última vuelta del día; sin espera artificial ni fallback en bucle (CP-612).
-                var diaActual = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                var diaActual = CalendarioJuego.DiaJuegoActual();
                 var farmerRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(who.UniqueMultiplayerID);
                 DialogoInstantaneo instantaneo;
 
@@ -1314,7 +1314,7 @@ namespace CorazonPelican.Modules
                 ?? (npc is not null ? new ObservadorJuego().Observar(npc, npc.currentLocation) : null)
                 ?? motor.UltimaObservacion
                 ?? new Observacion(
-                    Math.Max(1, Game1.Date?.TotalDays ?? 1),
+                    CalendarioJuego.DiaJuegoActual(),
                     Game1.timeOfDay,
                     npc?.currentLocation?.NameOrUniqueName ?? string.Empty,
                     npc?.TilePoint.X ?? 0,
@@ -1479,7 +1479,7 @@ namespace CorazonPelican.Modules
                 var tasteCode = __instance.getGiftTasteForThisItem(o);
                 var gusto = MapearGustoRegalo(tasteCode);
                 var objetoNombre = string.IsNullOrWhiteSpace(o.DisplayName) ? o.Name : o.DisplayName;
-                var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                var dia = CalendarioJuego.DiaJuegoActual();
                 ObservadorJuego.RegistrarRegaloRecibido(
                     dia,
                     __instance.Name,

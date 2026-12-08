@@ -35,12 +35,12 @@ acuerdo [`P-13`](../docs/decisiones.md)).
 
 ## Tareas listas
 
-No quedan tareas de v1 pendientes sin juego vivo; todas las decisiones abiertas de [`docs/decisiones.md`](../docs/decisiones.md) han quedado cerradas (`CP-902`) y el Project Brain (`CP-906`) está completado.
+Tras la auditoría del runtime AWS (`2026-12-08`, ver informe en `docs/verifications/2026-12-08-auditoria-runtime-rutinas-y-canvas.md`), quedan abiertas **7 tareas técnicas** ejecutables sin juego vivo para corregir coherencia de rutinas/sensorio/obras y articular el menú Canvas de Discord:
 
 | Prioridad | Tareas por hito e identificador |
 |---|---|
-| P1 | — (`CP-606` en curso a falta de prueba multijugador en vivo 🎮) |
-| P2 | — (`CP-411` escultura en mesa en curso a falta del punto 6 en slot DEV 🎮; `CP-208` corrida 12 h en Pelican 🎮; `CP-504`/`CP-014` teclado/IME físico en vivo 🎮; `CP-507` latencia en vanilla con proveedor real 🎮) |
+| P1 | `CP-112` (sensorio temporal, luz/noche, energía y ruido), `CP-217` (bucle `TerminarPlanIntencion`, `AgendaDia` e `IntencionActiva`), `CP-218` (rechazos locales, `idioma_interior` y rutinas Leah/Elliott), `CP-414` (obras literarias y rotación de `TallaMesa`), `CP-614` (API lectura extendida + `pelican-ops`), `CP-615` (Canvas Discord: obras, talla, `farmer:<PlayerId>`, valencia y fechas) — además de `CP-606` en curso a falta de prueba multijugador en vivo 🎮 |
+| P2 | `CP-616` (Canvas Discord: `Routine & Schedule`, `Bonds & Mail`, `Valley Pulse` y mejoras de `Pulse`/`Diary`) — además de `CP-411` escultura en mesa en curso a falta del punto 6 en slot DEV 🎮, `CP-208` corrida 12 h en Pelican 🎮, `CP-504`/`CP-014` teclado/IME físico en vivo 🎮 y `CP-507` latencia en vanilla con proveedor real 🎮 |
 | P3 | `CP-603` sesión de encuentro · Pelican, humano y granjero de Voyager con Leah 🎮 |
 
 En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda completada como primera entrega y `CP-412` (modelo de talla por pasadas) depende de cerrar `CP-411`.
@@ -72,6 +72,7 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-109](tareas/CP-109-habitante-y-telemetria.md) | HabitanteModule, telemetría JSONL y comandos cp_escena / cp_pulso | F1 | P1 | CP-101, CP-104, CP-106 | hecha |
 | [CP-110](tareas/CP-110-proteger-memoria-tras-fallo-de-carga.md) | Proteger la memoria guardada si falla la carga o la migración | F1 | P1 | CP-107 | hecha |
 | [CP-111](tareas/CP-111-parametros-atencion-perfil.md) | Parámetros de consolidación de búfer y fuga de huella por personaje (P-10) | F1 | P2 | CP-106 | hecha |
+| [CP-112](tareas/CP-112-coherencia-temporal-ambiental-sensorio.md) | Coherencia temporal, ambiental y de prosa en el sensorio (estación, noche, energía y ruido) | F1 | P1 | CP-101, CP-104, CP-106, CP-608 | hecha |
 | [CP-201](tareas/CP-201-integrador-disparadores.md) | Integrador con fuga, refractario y disparadores de pulsión, incluidos los hitos de rutina | F2 | P1 | CP-102, CP-004, CP-003 | hecha |
 | [CP-202](tareas/CP-202-presupuesto-pulsos.md) | Presupuesto de pulsos aplicado por el motor, por modo de reloj, con reserva para las cadenas | F2 | P1 | CP-201 | hecha |
 | [CP-203](tareas/CP-203-api-motor.md) | API loopback del motor con long-poll, cola al hilo principal, idempotencia y época | F2 | P1 | CP-002, CP-005 | hecha |
@@ -88,6 +89,8 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-214](tareas/CP-214-recuperar-recuerdos-en-hitos.md) | Llevar los recuerdos pertinentes al prompt de un hito ordinario | F2 | P1 | CP-204, CP-206 | hecha |
 | [CP-215](tareas/CP-215-conectar-proveedor-de-la-mente.md) | Conectar un proveedor de modelo al ciclo de la mente | F2 | P1 | CP-204 | hecha |
 | [CP-216](tareas/CP-216-computar-tokens-de-cadenas.md) | Contabilizar las cadenas contra el límite diario de tokens | F2 | P2 | CP-207 | hecha |
+| [CP-217](tareas/CP-217-cortar-bucle-pulsos-intencion-y-agenda.md) | Cortar bucle de pulsos por TerminarPlanIntencion, enfriamiento de intenciones y progreso real de AgendaDia | F2 | P1 | CP-201, CP-202, CP-302, CP-306 | hecha |
+| [CP-218](tareas/CP-218-reducir-rechazos-mente-y-coherencia-rutinas-personajes.md) | Reducir tasa de rechazos locales de la mente, blindar idioma_interior y alinear rutinas de Leah y Elliott | F2 | P1 | CP-217, CP-112, CP-410, CP-910 | hecha |
 | [CP-301](tareas/CP-301-intencion-validador.md) | Intención con ciclo de vida, pesos de atención y validador de precondiciones | F3 | P1 | CP-105, CP-203 | hecha |
 | [CP-302](tareas/CP-302-cuerpo-vocabulario.md) | CuerpoNpc · vocabulario de acciones v1 sobre Leah 🎮 | F3 | P1 | CP-011, CP-012, CP-301 | hecha |
 | [CP-303](tareas/CP-303-reclamacion-y-degradacion.md) | Reclamación, volver_a_rutina y degradación a la Leah vanilla | F3 | P1 | CP-011, CP-302 | hecha |
@@ -104,6 +107,7 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-411](tareas/CP-411-escultura-mesa.md) | Escultura de Leah en su mesa con continuidad entre días | F4 | P2 | CP-107, CP-302 | en-curso |
 | [CP-412](tareas/CP-412-escultura-modelo.md) | Ensayar un modelo propio de talla por pasadas | F4 | P3 | CP-411 | dormida |
 | [CP-413](tareas/CP-413-regalos-humor-impresion-relacion.md) | Articulación completa de regalos, humor e impresión relacional entre cuerpo, mente y partida | F5 | P1 | CP-210, CP-501, CP-503, CP-504, CP-612, CP-613 | hecha |
+| [CP-414](tareas/CP-414-ciclo-obras-literarias-y-rotacion-escultura-mesa.md) | Continuación y cupo de obras literarias, separación de autocrítica y rotación de escultura en mesa | F4 | P1 | CP-410, CP-411, CP-217 | hecha |
 | [CP-501](tareas/CP-501-actos-validador.md) | Actos de habla y validador «todos válidos o ninguno» | F5 | P1 | CP-107, CP-301 | hecha |
 | [CP-502](tareas/CP-502-compromisos.md) | Compromisos con plazo cuya saliencia sube hasta provocar una pulsión | F5 | P1 | CP-501, CP-201, CP-202 | hecha |
 | [CP-503](tareas/CP-503-dialogo-intercepcion.md) | DialogoModule · reflejo inmediato, respuesta pensada y caída a vanilla 🎮 | F5 | P1 | CP-010, CP-501, CP-304 | hecha |
@@ -126,6 +130,9 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-611](tareas/CP-611-reinicio-off-role-salto-reloj.md) | Tratamiento técnico off-role ante saltos de reloj (/time / p4e_time) en Pelican 4Ever | F6 | P1 | CP-606, CP-610 | hecha |
 | [CP-612](tareas/CP-612-dialogo-precalculado-al-detectar-jugador.md) | Diálogo precalculado al detectar jugador (afirmación o pregunta con opciones y vuelta) sin esperas hardcoded | F6 | P1 | CP-503, CP-507, CP-606 | hecha |
 | [CP-613](tareas/CP-613-iniciativa-acercarse-al-jugador.md) | Iniciativa esporádica del personaje para acercarse al jugador y entregarle el diálogo preparado | F6 | P2 | CP-302, CP-303, CP-612 | hecha |
+| [CP-614](tareas/CP-614-api-lectura-extendida-corazon-y-pelican-ops.md) | Ampliar API de lectura de Corazón Pelican (/memoria, /escena, /resumen, /eventos) y catálogo pelican-ops | F6 | P1 | CP-203, CP-411, CP-413, CP-509 | hecha |
+| [CP-615](tareas/CP-615-canvas-discord-correcciones-obras-talla-y-vinculos.md) | Corregir en el menú Canvas de Discord el portafolio de obras, escultura en mesa, vínculos por PlayerId, valencia y fechas | F6 | P1 | CP-414, CP-614 | hecha |
+| [CP-616](tareas/CP-616-canvas-discord-nuevos-apartados-mod.md) | Articular nuevos apartados del mod en el menú Canvas de Discord (Routine & Schedule, Bonds & Mail, Valley Pulse) | F6 | P2 | CP-614, CP-615 | hecha |
 | [CP-901](tareas/CP-901-adrs.md) | Redactar ADR-0001 a ADR-0006 | D | P2 | CP-001 | hecha |
 | [CP-902](tareas/CP-902-preguntas-abiertas.md) | Decidir los pendientes de docs/decisiones.md (P-5…P-7, GSS §14 y otros) | D | P2 | — | hecha |
 | [CP-903](tareas/CP-903-estado-y-ruta-del-proyecto.md) | Actualizar el estado del proyecto y la ruta de tareas listas | D | P2 | CP-901 | hecha |

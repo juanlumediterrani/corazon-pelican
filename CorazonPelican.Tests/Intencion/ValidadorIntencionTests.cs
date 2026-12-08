@@ -367,4 +367,33 @@ public class ValidadorIntencionTests
         var contextoFinal = intencion.AplicarAContexto(contextoActiva);
         Assert.Equal(1.0, Saliencia.Calcular(lago, observacion.X, observacion.Y, contextoFinal, novedad: 1.0).Intencion);
     }
+
+    [Fact]
+    public void Salidas_nocturnas_tardias_se_rechazan_salvo_interior_domestico_o_hito_vigente_CP218()
+    {
+        var perfil = LeahConLagoMedido();
+        var casa = perfil.Lexico.Lugares.Single(l => l.Id == "tu_casa");
+        casa.Area = new() { 8, 5, 1, 1 };
+
+        // Desde Forest a las 22:00: salir a pasarela_lago (Mountain exterior) se rechaza.
+        var obsNoche = new Observacion(68, 2200, "Forest", 10, 10, 0.25, "soleado", Array.Empty<EntidadObservada>());
+        var salidaExterior = PropuestaValida();
+        salidaExterior.PlazoJuego = new TiempoJuego { Dia = 68, Hora = 2300 };
+        salidaExterior.Plan = new() { new PasoPlan { Accion = "ir_a", Lugar = "pasarela_lago" } };
+        AfirmarMotivo(ValidadorIntencion.Validar(salidaExterior, obsNoche, perfil), "hora_tardia_exterior", "intencion.plan[0].lugar");
+
+        // Ir a un interior doméstico (*House) a las 22:00 sí se permite.
+        var volverCasa = PropuestaValida();
+        volverCasa.PlazoJuego = new TiempoJuego { Dia = 68, Hora = 2300 };
+        volverCasa.Plan = new() { new PasoPlan { Accion = "ir_a", Lugar = "tu_casa" } };
+        Assert.True(ValidadorIntencion.Validar(volverCasa, obsNoche, perfil).EsValido);
+
+        // Si la agenda del día tiene un hito nocturno (>= 21:30) activo en esa ubicación, sí se permite.
+        var horarioNocturno = new HorarioDia("Fri", new[]
+        {
+            new EntradaHorario(2200, "Mountain", 40, 30),
+        });
+        var agendaNocturna = AgendaDia.DesdeHorario(horarioNocturno, perfil);
+        Assert.True(ValidadorIntencion.Validar(salidaExterior, obsNoche, perfil, agenda: agendaNocturna).EsValido);
+    }
 }

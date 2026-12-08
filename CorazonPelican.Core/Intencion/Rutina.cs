@@ -47,7 +47,8 @@ namespace CorazonPelican.Core.Intencion
             string? idAnotacion,
             LimitesCambio? limites,
             string estado = EstadoHito.Pendiente,
-            IReadOnlyList<PasoPlan>? planSustituto = null)
+            IReadOnlyList<PasoPlan>? planSustituto = null,
+            string? ubicacion = null)
         {
             this.Hito = hito;
             this.Hora = hora;
@@ -58,6 +59,7 @@ namespace CorazonPelican.Core.Intencion
             this.Limites = limites;
             this.Estado = estado;
             this.PlanSustituto = planSustituto;
+            this.Ubicacion = ubicacion;
         }
 
         public string Hito { get; }
@@ -77,6 +79,8 @@ namespace CorazonPelican.Core.Intencion
         public string? IdAnotacion { get; }
 
         public LimitesCambio? Limites { get; }
+
+        public string? Ubicacion { get; }
 
         /// <summary>Proyecta esta entrada al DTO del contrato (<c>pulso.agenda</c>).</summary>
         public EntradaAgenda AEntradaContrato()
@@ -145,7 +149,8 @@ namespace CorazonPelican.Core.Intencion
                     prosa,
                     hitoResuelto,
                     anotacion?.Id,
-                    limites));
+                    limites,
+                    ubicacion: entrada.Ubicacion));
             }
 
             return new AgendaDia(horario.Clave, entradas);
@@ -187,6 +192,33 @@ namespace CorazonPelican.Core.Intencion
             var entrada = this.Buscar(hito)
                 ?? throw new KeyNotFoundException($"El hito «{hito}» no existe en la agenda del día.");
             entrada.Estado = estado;
+        }
+
+        /// <summary>
+        /// Marca como <c>cumplido</c> los hitos cuya ventana ya quedó atrás respecto a una entrada posterior alcanzada,
+        /// sin sobreescribir saltos, movimientos, sustituciones ni el tramo actualmente en curso (CP-217).
+        /// </summary>
+        public void SincronizarProgreso(int horaActual)
+        {
+            if (this.entradas.Count == 0)
+            {
+                return;
+            }
+
+            var ordenadas = this.entradas.OrderBy(e => e.Hora).ToList();
+            for (var i = 0; i < ordenadas.Count - 1; i++)
+            {
+                var actual = ordenadas[i];
+                if (actual.Estado is not (EstadoHito.Pendiente or EstadoHito.EnCurso))
+                {
+                    continue;
+                }
+
+                if (actual.Hora <= horaActual && ordenadas[i + 1].Hora <= horaActual)
+                {
+                    actual.Estado = EstadoHito.Cumplido;
+                }
+            }
         }
 
         internal void AplicarCambio(CambioRutina cambio)

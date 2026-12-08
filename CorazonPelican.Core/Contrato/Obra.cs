@@ -12,5 +12,7 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("intentos")] public int Intentos { get; set; }
         [JsonPropertyName("texto")] public string? Texto { get; set; }
         [JsonPropertyName("precio")] public int? Precio { get; set; }
+        [JsonPropertyName("autocritica")] public string? Autocritica { get; set; }
+        [JsonPropertyName("creado_en")] public TiempoJuego? CreadoEn { get; set; }
     }
 }

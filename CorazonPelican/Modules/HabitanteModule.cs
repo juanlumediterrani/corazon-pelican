@@ -191,9 +191,14 @@ namespace CorazonPelican.Modules
                     DialogoModule.PublicarDialogoPreparadoEnNpc(perfil.Npc, diaPreparado, preparado);
                 };
 
+                motor.EsculturaActualizada += pieza =>
+                {
+                    TallaModule.SincronizarMesaPersonaje(id, perfil, pieza);
+                };
+
                 motor.AcercamientoAlJugadorCompletado += objetivoRef =>
                 {
-                    var dia = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+                    var dia = CalendarioJuego.DiaJuegoActual();
                     DialogoModule.EntregarIniciativaDesdeMotor(perfil.Npc, motor, dia, objetivoRef);
                     motor.DegradarARutina("iniciativa_entregada", this.cronometro.ElapsedMilliseconds);
                 };
@@ -286,6 +291,13 @@ namespace CorazonPelican.Modules
 
             var enNightHold = this.EstaEnNightHoldPelican();
             var enRollover = this.EstaEnRolloverPelican();
+            var esDiaFestival = this.EsDiaFestivalEnCalendario();
+            foreach (var motor in this.context.MotoresHabitante.Values)
+            {
+                motor.EnNightHold = enNightHold;
+                motor.EsFestivalHoy = esDiaFestival;
+            }
+
             var esModoPelican = this.pelicanApi is not null || this.context.ModoRelojEfectivo == ModoReloj.Pelican;
             if (this.guardaPelican.DebePausarSensorio(esModoPelican, enNightHold, enRollover, Game1.timeOfDay, ahoraMs))
             {
@@ -295,7 +307,6 @@ namespace CorazonPelican.Modules
             var minutosJuego = Game1.shouldTimePass() && !enNightHold
                 ? transcurridoMs * 10.0 / HoraJuego.MilisegundosPorDiezMinutos(this.context.ModoRelojEfectivo)
                 : 0.0;
-            var esDiaFestival = this.EsDiaFestivalEnCalendario();
 
             foreach (var (id, motor) in this.context.MotoresHabitante)
             {
@@ -364,7 +375,7 @@ namespace CorazonPelican.Modules
                 motor.ProcesarFinDeDia(obs, ahoraMs, horario: LeerHorarioPorId(motor.Perfil.Npc));
             }
 
-            var diaActual = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+            var diaActual = CalendarioJuego.DiaJuegoActual();
             var horaActual = Math.Clamp(Game1.timeOfDay, HoraJuego.InicioDia, HoraJuego.FinDia);
             this.telemetria?.RegistrarCostes(
                 this.context.CostesBucle.Resumen(),
@@ -402,7 +413,7 @@ namespace CorazonPelican.Modules
                 return;
             }
 
-            var diaActual = Math.Max(1, Game1.Date?.TotalDays ?? 1);
+            var diaActual = CalendarioJuego.DiaJuegoActual();
             var horaValida = Math.Clamp(horaNueva, HoraJuego.InicioDia, HoraJuego.FinDia);
             var ahoraMs = this.cronometro.ElapsedMilliseconds;
 

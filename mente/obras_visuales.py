@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from mente.idioma import t
+from mente.idioma import idioma_actual, para_pulso, t
 from mente.ensamblador import PromptEnsamblado, construir_prefijo_sistema
 from mente.modelos import ErrorModeloError, ModeloMente, PresupuestoTokensAgotadoError
 from mente.obras_texto import MAX_INTENTOS_AUTOCRITICA, tiene_anclaje_en_escena
@@ -56,20 +56,22 @@ def _prompt_autocritica_visual(
     resultado_taller: ResultadoTaller,
     intento: int,
 ) -> PromptEnsamblado:
-    sprite_b64 = base64.b64encode(resultado_taller.png_bytes).decode("ascii")
-    sw, sh = resultado_taller.sprite.size
-    colores = ", ".join(resultado_taller.metadatos.get("paleta_usada") or ())
-    lineas = [
-        t("Escena de origen: {valor}").format(valor=pulso.get('escena', '')),
-        t("Obra ({formato}, intento {intento}): «{titulo}»").format(formato=resultado_taller.formato, intento=intento, titulo=decision.get('titulo', '')),
-        t("Tema: {tema} · Composición: {composicion} · Paleta: {paleta}").format(tema=decision.get('tema', ''), composicion=decision.get('composicion', ''), paleta=decision.get('paleta', '')),
-        t("Sprite generado: {ancho}x{alto} px por `{generador}` (colores: {colores})").format(ancho=sw, alto=sh, generador=resultado_taller.generador_usado, colores=colores or t('paleta vanilla')),
-        f"Imagen PNG base64: {sprite_b64}",
-        "",
-        t("Evalúa con ojo crítico si el cuadro responde a la escena y merece colgarse en la partida:"),
-        "Devuelve JSON `{ \"aceptada\": bool, \"nota\": \"...\" }`.",
-    ]
-    return PromptEnsamblado(sistema=construir_prefijo_sistema(voz), usuario="\n".join(lineas))
+    idioma_interior = pulso.get("idioma_interior") or idioma_actual()
+    with para_pulso(idioma_interior):
+        sprite_b64 = base64.b64encode(resultado_taller.png_bytes).decode("ascii")
+        sw, sh = resultado_taller.sprite.size
+        colores = ", ".join(resultado_taller.metadatos.get("paleta_usada") or ())
+        lineas = [
+            t("Escena de origen: {valor}").format(valor=pulso.get('escena', '')),
+            t("Obra ({formato}, intento {intento}): «{titulo}»").format(formato=resultado_taller.formato, intento=intento, titulo=decision.get('titulo', '')),
+            t("Tema: {tema} · Composición: {composicion} · Paleta: {paleta}").format(tema=decision.get('tema', ''), composicion=decision.get('composicion', ''), paleta=decision.get('paleta', '')),
+            t("Sprite generado: {ancho}x{alto} px por `{generador}` (colores: {colores})").format(ancho=sw, alto=sh, generador=resultado_taller.generador_usado, colores=colores or t('paleta vanilla')),
+            f"Imagen PNG base64: {sprite_b64}",
+            "",
+            t("Evalúa con ojo crítico si el cuadro responde a la escena y merece colgarse en la partida:"),
+            "Devuelve JSON `{ \"aceptada\": bool, \"nota\": \"...\" }`.",
+        ]
+        return PromptEnsamblado(sistema=construir_prefijo_sistema(voz, idioma_interior), usuario="\n".join(lineas))
 
 
 def elaborar_obra_visual(

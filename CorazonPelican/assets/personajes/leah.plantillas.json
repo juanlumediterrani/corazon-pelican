@@ -35,6 +35,11 @@
       "Es ya de noche en {estacion}.",
       "Ha caído la noche sobre esta jornada de {estacion}.",
       "Avanza la noche de {estacion}."
+    ],
+    "noche_tardia": [
+      "Pasa ya de la medianoche en {estacion}; el valle duerme en silencio.",
+      "Es muy tarde en esta noche de {estacion}.",
+      "La casa y el valle reposan ya en plena quietud nocturna de {estacion}."
     ]
   },
   "climas": {

@@ -36,6 +36,10 @@ namespace CorazonPelican.Core.Atencion
 
         public ContadoresPulsos? Estado => this.actual;
 
+        public int CupoOrdinarioDia => Math.Max(0, this.limites.PulsosPorDiaJuego - this.limites.ReservadosCadenas);
+
+        public int ExtraCompromisosDia => Math.Max(0, this.limites.ExtraCompromisos);
+
         public bool TieneCupoOrdinarioDisponible
             => this.actual is null
                || this.actual.OrdinariosLibresGastados < Math.Max(0, this.limites.PulsosPorDiaJuego - this.limites.ReservadosCadenas);

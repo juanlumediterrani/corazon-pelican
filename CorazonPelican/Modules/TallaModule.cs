@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using CorazonPelican.Adaptador;
 using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Framework;
@@ -85,7 +86,7 @@ namespace CorazonPelican.Modules
                     frame = null;
                 }
 
-                if (motor.Talla.Observar(motor.Estado, Math.Max(1, Game1.Date.TotalDays),
+                if (motor.Talla.Observar(motor.Estado, CalendarioJuego.DiaJuegoActual(),
                     Math.Clamp(Game1.timeOfDay, 600, 2600), frame))
                 {
                     Publicar(id, mesa, motor.Estado.Escultura);
@@ -139,6 +140,14 @@ namespace CorazonPelican.Modules
                 var pieza = this.context.MotoresHabitante.TryGetValue(id, out var motor)
                     ? motor.Estado.Escultura
                     : this.context.EstadoPartida.ObtenerSiExiste(id)?.Escultura;
+                Publicar(id, mesa, pieza);
+            }
+        }
+
+        internal static void SincronizarMesaPersonaje(string id, PerfilPersonaje perfil, PiezaTallada? pieza)
+        {
+            if (Mesa(perfil) is { } mesa)
+            {
                 Publicar(id, mesa, pieza);
             }
         }

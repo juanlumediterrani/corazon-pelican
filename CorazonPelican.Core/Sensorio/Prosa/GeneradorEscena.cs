@@ -157,7 +157,9 @@ namespace CorazonPelican.Core.Sensorio.Prosa
 
             var oraciones = new List<string>();
 
-            var variantesFranja = plantillas.FranjasHorarias[franja];
+            var variantesFranja = plantillas.FranjasHorarias.TryGetValue(franja, out var vf) && vf.Count > 0
+                ? vf
+                : plantillas.FranjasHorarias["noche"];
             oraciones.Add(Aplicar(
                 PlantillasProsa.ElegirVariante(variantesFranja, observacion.Dia, $"franja:{franja}"),
                 ("{estacion}", nombreEstacion),

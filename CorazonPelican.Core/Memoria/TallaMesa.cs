@@ -19,6 +19,9 @@ namespace CorazonPelican.Core.Memoria
     /// <summary>Una decisión de hoy solo deja huella tras observar dos frames distintos de talla.</summary>
     public sealed class SesionTalla
     {
+        public const string OpcionArchivar = "archivar";
+        public const int DiasExhibicionAntesDeArchivar = 2;
+
         public static readonly IReadOnlyList<string> Motivos = Array.AsReadOnly(new[] { "ola", "hoja", "arco" });
         public static readonly IReadOnlyList<string> Etapas = Array.AsReadOnly(new[] { "bloque", "desbaste", "acabado" });
         private string? eleccion;
@@ -29,8 +32,41 @@ namespace CorazonPelican.Core.Memoria
         public static string[] Opciones(PiezaTallada? pieza, int dia)
         {
             if (pieza == null) return Motivos.Append("pausar").ToArray();
-            if (pieza.UltimoDia >= dia || pieza.Etapa >= 2) return Array.Empty<string>();
+            if (pieza.Etapa >= 2)
+            {
+                return dia >= pieza.UltimoDia + DiasExhibicionAntesDeArchivar
+                    ? new[] { OpcionArchivar, "pausar" }
+                    : Array.Empty<string>();
+            }
+
+            if (pieza.UltimoDia >= dia) return Array.Empty<string>();
             return new[] { pieza.Motivo, "pausar" };
+        }
+
+        public bool Archivar(EstadoPersonaje estado, int dia, int hora)
+        {
+            if (estado is null)
+            {
+                throw new ArgumentNullException(nameof(estado));
+            }
+
+            if (estado.Escultura is not { Etapa: >= 2 } pieza)
+            {
+                return false;
+            }
+
+            this.Cancelar();
+            estado.EsculturasTerminadas ??= new List<PiezaTallada>();
+            estado.EsculturasTerminadas.Add(pieza);
+            estado.Escultura = null;
+            var diaValido = Math.Max(1, dia);
+            var horaValida = Math.Clamp(hora, 600, 2600);
+            estado.AgregarEpisodio(
+                diaValido,
+                horaValida,
+                TextosMotor.F("Has guardado tu escultura terminada de {0} y despejado la mesa.", pieza.Motivo),
+                0.72);
+            return true;
         }
 
         public void Cancelar()

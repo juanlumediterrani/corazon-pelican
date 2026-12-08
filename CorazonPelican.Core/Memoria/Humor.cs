@@ -333,6 +333,26 @@ namespace CorazonPelican.Core.Memoria
                 ? TextosMotor.F("Recibiste un regalo ({0}).", gusto ?? TextosMotor.T("detalle"))
                 : suceso.Descripcion.Trim();
             var episodio = estado.AgregarEpisodio(dia, hora, descripcion, saliencia, entidades);
+            if (!string.IsNullOrWhiteSpace(suceso.ActorRef)
+                && estado.Relaciones.TryGetValue(suceso.ActorRef.Trim(), out var relExistente))
+            {
+                if (!string.IsNullOrWhiteSpace(suceso.ObjetoNombre))
+                {
+                    relExistente.UltimoRegalo = suceso.ObjetoNombre.Trim();
+                }
+
+                if (!string.IsNullOrWhiteSpace(gusto))
+                {
+                    relExistente.UltimoGusto = gusto;
+                }
+
+                var entActor = observacion.Entidades.FirstOrDefault(e =>
+                    string.Equals(e.Ref, suceso.ActorRef.Trim(), StringComparison.Ordinal));
+                if (entActor?.Corazones is int cor)
+                {
+                    relExistente.Corazones = cor;
+                }
+            }
 
             if (intensidadBase <= 0.0)
             {
