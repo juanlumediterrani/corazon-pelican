@@ -28,7 +28,7 @@
 
 - **Empresa (`Niu D'Ocells`):**
   - El sistema corporativo único de tareas de producto es **ERPNext** (`DEC-0001`; `PROJ-0005` en Pelican). La carpeta `backlog/` conserva el desglose técnico de desarrollo de este repositorio (sin dependencia de arneses externos antiguos).
-  - Todo artefacto desplegable limpio generado en release se deposita exclusivamente en `~/Documentos/Niu D'Ocells/produccio/` (`DEC-0002`).
+  - La copia interna de todo artefacto desplegable limpio generado en release se deposita en `~/Documentos/Niu D'Ocells/produccio/` (`DEC-0002`).
 - **Pureza de dominio:** `CorazonPelican.Core` (`net6.0`) **no referencia** Stardew Valley, SMAPI ni Harmony (`ArquitecturaTests`). Todo perfil de personaje va en `CorazonPelican/assets/personajes/`.
 - **Contrato único motor ↔ mente:** `schemas/*.schema.json` manda sobre `CorazonPelican.Core/Contrato/**` y `mente/contrato.py` (`ADR-0005`).
 - **Compilación segura:** usa siempre `-p:EnableModDeploy=false -p:EnableModZip=false` en `dotnet build` / `dotnet test` para no tocar `Mods/` ni generar zips locales.
@@ -39,6 +39,10 @@
   dotnet test CorazonPelican.sln -p:EnableModDeploy=false -p:EnableModZip=false
   python3 -m pytest -q
   ```
+- **Release compilada al subir la versión en `main`:** cada incremento de `Version` en `CorazonPelican/manifest.json` integrado en `main` se cierra con una **GitHub Release publicada en este repositorio**, con el ZIP compilado del mod como archivo adjunto. Un merge que no suba esa versión no dispara una release.
+  - Compila en configuración Release desde el commit exacto de `main` que contiene esa versión, en una copia limpia, con las dependencias compatibles y sin instalar el mod automáticamente. Pasa las pruebas del repositorio y comprueba que ese ZIP carga en SMAPI en una partida de prueba aislada. No uses la partida de producción para esa comprobación.
+  - Usa la etiqueta de esa versión según la convención del repo y verifica que apunta al commit probado. Si ya existe, no la muevas. Publica el mismo ZIP que se probó, no una recompilación, y comprueba que el SHA-256 del archivo en GitHub coincide. Un tag, un borrador o el ZIP automático de código fuente no cuentan como release terminada.
+  - Si falta alguna prueba o el permiso de publicación, deja la release pendiente e indica el motivo. Publicar en GitHub no despliega el mod.
 
 ---
 
