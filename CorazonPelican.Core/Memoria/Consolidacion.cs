@@ -293,7 +293,8 @@ namespace CorazonPelican.Core.Memoria
             bool tallaPendienteHoy = false,
             bool tieneMesaTalla = false,
             IReadOnlyDictionary<string, int>? corazonesObservados = null,
-            IReadOnlyDictionary<string, (string Objeto, string? Gusto)>? regalosObservados = null)
+            IReadOnlyDictionary<string, (string Objeto, string? Gusto)>? regalosObservados = null,
+            IReadOnlyDictionary<string, string>? nombresConocidos = null)
         {
             if (estado is null)
             {
@@ -351,6 +352,7 @@ namespace CorazonPelican.Core.Memoria
 
                         return new RelacionMemoria
                         {
+                            Nombre = GestorRelaciones.ResolverNombreConocido(kv.Key, estado, nombresConocidos: nombresConocidos),
                             Impresion = kv.Value.Impresion,
                             UltimaVez = kv.Value.UltimaVez is null
                                 ? null
@@ -374,6 +376,7 @@ namespace CorazonPelican.Core.Memoria
                         {
                             Id = c.Id,
                             Con = c.Destinatario,
+                            Nombre = GestorRelaciones.ResolverNombreConocido(c.Destinatario, estado, nombresConocidos: nombresConocidos),
                             Prosa = string.IsNullOrWhiteSpace(c.Tipo) ? c.Objeto : $"{c.Tipo}: {c.Objeto}",
                             PlazoJuego = new TiempoJuego
                             {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Sensorio;
 using CorazonPelican.Core.Tiempo;
 
 namespace CorazonPelican.Core.Memoria
@@ -13,6 +14,69 @@ namespace CorazonPelican.Core.Memoria
     public static class GestorRelaciones
     {
         public const int MaxLongitudImpresion = 240;
+
+        internal static bool EsNombrePersonaValido(string? nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre))
+            {
+                return false;
+            }
+
+            var limpio = nombre.Trim();
+            if (limpio.StartsWith("farmer:", StringComparison.OrdinalIgnoreCase)
+                || limpio.StartsWith("npc:", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return !string.Equals(limpio, "granjero", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(limpio, "farmer", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static string? ResolverNombreConocido(
+            string? referencia,
+            EstadoPersonaje? estado = null,
+            Observacion? observacion = null,
+            string? nombreExplicito = null,
+            IReadOnlyDictionary<string, string>? nombresConocidos = null)
+        {
+            if (EsNombrePersonaValido(nombreExplicito))
+            {
+                return nombreExplicito!.Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(referencia))
+            {
+                return null;
+            }
+
+            var clave = referencia.Trim();
+            if (observacion is not null)
+            {
+                var ent = observacion.Entidades.FirstOrDefault(e =>
+                    e is not null && string.Equals(e.Ref, clave, StringComparison.Ordinal));
+                if (ent is not null && EsNombrePersonaValido(ent.Nombre))
+                {
+                    return ent.Nombre.Trim();
+                }
+            }
+
+            if (nombresConocidos is not null
+                && nombresConocidos.TryGetValue(clave, out var conocido)
+                && EsNombrePersonaValido(conocido))
+            {
+                return conocido.Trim();
+            }
+
+            if (estado?.Relaciones is not null
+                && estado.Relaciones.TryGetValue(clave, out var rel)
+                && EsNombrePersonaValido(rel.Nombre))
+            {
+                return rel.Nombre!.Trim();
+            }
+
+            return null;
+        }
 
         /// <summary>Valida época, pulso base, destinatario, longitud y episodios de origen de <see cref="Respuesta.Relacion"/>.</summary>
         public static MotivoRechazo? ValidarPropuesta(Pulso pulso, Respuesta respuesta, EstadoPersonaje estado)
@@ -177,45 +241,77 @@ namespace CorazonPelican.Core.Memoria
 
         private static void EnriquecerDesdePulse(RelacionEstado rel, string con, Pulso pulso)
         {
-            if (pulso.Hechos is null)
+            if (pulso.Interlocutor is not null
+                && string.Equals(pulso.Interlocutor.Ref, con, StringComparison.Ordinal)
+                && EsNombrePersonaValido(pulso.Interlocutor.Nombre))
             {
-                return;
+                rel.Nombre = pulso.Interlocutor.Nombre!.Trim();
             }
 
-            if (pulso.Hechos.TryGetValue("cerca", out var cercaElem)
-                && cercaElem.ValueKind == System.Text.Json.JsonValueKind.Array)
+            if (pulso.Hechos is not null)
             {
-                foreach (var item in cercaElem.EnumerateArray())
+                if (pulso.Hechos.TryGetValue("cerca", out var cercaElem)
+                    && cercaElem.ValueKind == System.Text.Json.JsonValueKind.Array)
                 {
-                    if (item.ValueKind == System.Text.Json.JsonValueKind.Object
-                        && item.TryGetProperty("ref", out var refProp)
-                        && string.Equals(refProp.GetString(), con, StringComparison.Ordinal)
-                        && item.TryGetProperty("corazones", out var corProp)
-                        && corProp.TryGetInt32(out var corVal))
+                    foreach (var item in cercaElem.EnumerateArray())
                     {
-                        rel.Corazones = corVal;
-                        break;
+                        if (item.ValueKind == System.Text.Json.JsonValueKind.Object
+                            && item.TryGetProperty("ref", out var refProp)
+                            && string.Equals(refProp.GetString(), con, StringComparison.Ordinal))
+                        {
+                            if (item.TryGetProperty("nombre", out var nomProp)
+                                && nomProp.ValueKind == System.Text.Json.JsonValueKind.String
+                                && EsNombrePersonaValido(nomProp.GetString()))
+                            {
+                                rel.Nombre = nomProp.GetString()!.Trim();
+                            }
+
+                            if (item.TryGetProperty("corazones", out var corProp)
+                                && corProp.TryGetInt32(out var corVal))
+                            {
+                                rel.Corazones = corVal;
+                            }
+
+                            break;
+                        }
+                    }
+                }
+
+                if (pulso.Hechos.TryGetValue("regalo_recibido", out var regaloElem)
+                    && regaloElem.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && regaloElem.TryGetProperty("de", out var deProp)
+                    && string.Equals(deProp.GetString(), con, StringComparison.Ordinal))
+                {
+                    if (regaloElem.TryGetProperty("de_nombre", out var deNomProp)
+                        && deNomProp.ValueKind == System.Text.Json.JsonValueKind.String
+                        && EsNombrePersonaValido(deNomProp.GetString()))
+                    {
+                        rel.Nombre = deNomProp.GetString()!.Trim();
+                    }
+
+                    if (regaloElem.TryGetProperty("objeto", out var objProp)
+                        && objProp.ValueKind == System.Text.Json.JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(objProp.GetString()))
+                    {
+                        rel.UltimoRegalo = objProp.GetString()!.Trim();
+                    }
+
+                    if (regaloElem.TryGetProperty("gusto", out var gustoProp)
+                        && gustoProp.ValueKind == System.Text.Json.JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(gustoProp.GetString()))
+                    {
+                        rel.UltimoGusto = gustoProp.GetString()!.Trim();
                     }
                 }
             }
 
-            if (pulso.Hechos.TryGetValue("regalo_recibido", out var regaloElem)
-                && regaloElem.ValueKind == System.Text.Json.JsonValueKind.Object
-                && regaloElem.TryGetProperty("de", out var deProp)
-                && string.Equals(deProp.GetString(), con, StringComparison.Ordinal))
+            if (!EsNombrePersonaValido(rel.Nombre) && pulso.Relaciones is not null)
             {
-                if (regaloElem.TryGetProperty("objeto", out var objProp)
-                    && objProp.ValueKind == System.Text.Json.JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(objProp.GetString()))
+                var relPulso = pulso.Relaciones.FirstOrDefault(r =>
+                    r is not null && string.Equals(r.Con, con, StringComparison.Ordinal));
+                if (relPulso is not null && EsNombrePersonaValido(relPulso.Nombre))
                 {
-                    rel.UltimoRegalo = objProp.GetString()!.Trim();
-                }
-
-                if (regaloElem.TryGetProperty("gusto", out var gustoProp)
-                    && gustoProp.ValueKind == System.Text.Json.JsonValueKind.String
-                    && !string.IsNullOrWhiteSpace(gustoProp.GetString()))
-                {
-                    rel.UltimoGusto = gustoProp.GetString()!.Trim();
+                    rel.Nombre = relPulso.Nombre!.Trim();
                 }
             }
         }
@@ -224,7 +320,8 @@ namespace CorazonPelican.Core.Memoria
         public static List<RelacionPulso> ProyectarParaPulso(
             EstadoPersonaje estado,
             IEnumerable<string> refsEnEscena,
-            string? interlocutorRef)
+            string? interlocutorRef,
+            IReadOnlyDictionary<string, string>? nombresConocidos = null)
         {
             if (estado is null)
             {
@@ -264,6 +361,7 @@ namespace CorazonPelican.Core.Memoria
                 proyectadas.Add(new RelacionPulso
                 {
                     Con = con,
+                    Nombre = ResolverNombreConocido(con, estado, nombresConocidos: nombresConocidos),
                     Impresion = rel.Impresion.Trim(),
                     UltimaVez = rel.UltimaVez is null
                         ? null

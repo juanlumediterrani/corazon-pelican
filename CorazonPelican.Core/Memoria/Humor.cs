@@ -348,6 +348,11 @@ namespace CorazonPelican.Core.Memoria
 
                 var entActor = observacion.Entidades.FirstOrDefault(e =>
                     string.Equals(e.Ref, suceso.ActorRef.Trim(), StringComparison.Ordinal));
+                if (entActor is not null && GestorRelaciones.EsNombrePersonaValido(entActor.Nombre))
+                {
+                    relExistente.Nombre = entActor.Nombre.Trim();
+                }
+
                 if (entActor?.Corazones is int cor)
                 {
                     relExistente.Corazones = cor;

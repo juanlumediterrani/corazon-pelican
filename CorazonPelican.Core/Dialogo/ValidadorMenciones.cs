@@ -454,6 +454,7 @@ namespace CorazonPelican.Core.Dialogo
 
                 IndexarIdentidad(comp.Id, refsAncladas, tokensAnclados);
                 IndexarIdentidad(comp.Con, refsAncladas, tokensAnclados);
+                IndexarTexto(comp.Nombre, refsAncladas, tokensAnclados);
                 IndexarTexto(comp.Prosa, refsAncladas, tokensAnclados);
             }
 
@@ -491,6 +492,7 @@ namespace CorazonPelican.Core.Dialogo
                     }
 
                     IndexarIdentidad(relPulso.Con, refsAncladas, tokensAnclados);
+                    IndexarTexto(relPulso.Nombre, refsAncladas, tokensAnclados);
                     IndexarTexto(relPulso.Impresion, refsAncladas, tokensAnclados);
                 }
             }
@@ -498,6 +500,7 @@ namespace CorazonPelican.Core.Dialogo
             if (pulso.Interlocutor is not null)
             {
                 IndexarIdentidad(pulso.Interlocutor.Ref, refsAncladas, tokensAnclados);
+                IndexarTexto(pulso.Interlocutor.Nombre, refsAncladas, tokensAnclados);
                 IndexarTexto(pulso.Interlocutor.Texto, refsAncladas, tokensAnclados);
             }
 
@@ -548,6 +551,7 @@ namespace CorazonPelican.Core.Dialogo
                 foreach (var (clave, rel) in estado.Relaciones)
                 {
                     IndexarIdentidad(clave, refsAncladas, tokensAnclados);
+                    IndexarTexto(rel?.Nombre, refsAncladas, tokensAnclados);
                     IndexarTexto(rel?.Impresion, refsAncladas, tokensAnclados);
                 }
 

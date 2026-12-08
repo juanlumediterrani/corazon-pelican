@@ -32,6 +32,7 @@
           "type": "object",
           "properties": {
             "de": { "$ref": "comun.schema.json#/$defs/ref" },
+            "de_nombre": { "$ref": "comun.schema.json#/$defs/prosa" },
             "objeto": { "$ref": "comun.schema.json#/$defs/prosa" },
             "objeto_id": { "type": "string", "minLength": 1 },
             "gusto": { "$ref": "comun.schema.json#/$defs/gustoRegalo" }
@@ -124,6 +125,7 @@
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "con": { "$ref": "comun.schema.json#/$defs/ref" },
+          "nombre": { "$ref": "comun.schema.json#/$defs/prosa" },
           "prosa": { "$ref": "comun.schema.json#/$defs/prosa" },
           "plazo_juego": { "$ref": "comun.schema.json#/$defs/tiempoJuego" }
         },
@@ -152,6 +154,7 @@
         "type": "object",
         "properties": {
           "con": { "$ref": "comun.schema.json#/$defs/ref" },
+          "nombre": { "$ref": "comun.schema.json#/$defs/prosa" },
           "impresion": { "type": "string", "minLength": 1, "maxLength": 240 },
           "ultima_vez": { "$ref": "comun.schema.json#/$defs/tiempoJuego" }
         },
@@ -161,7 +164,11 @@
     },
     "interlocutor": {
       "type": "object",
-      "properties": { "ref": { "$ref": "comun.schema.json#/$defs/ref" }, "texto": { "type": "string" } },
+      "properties": {
+        "ref": { "$ref": "comun.schema.json#/$defs/ref" },
+        "nombre": { "$ref": "comun.schema.json#/$defs/prosa" },
+        "texto": { "type": "string" }
+      },
       "required": ["ref", "texto"], "additionalProperties": false
     },
     "caduca_en_ms": { "type": "integer", "minimum": 1 },

@@ -20,7 +20,7 @@ Los campos nuevos son opcionales para poder leer mensajes de motores anteriores.
 
 ## Consecuencias
 
-CP-002 ya contrasta ejemplos en ambos lenguajes, rechaza coordenadas en los planes y prueba el rechazo epoca_obsoleta en Core. CP-203 llevará la época al transporte. CP-403 la comprobará también al recibir la textura de una obra. CP-414 amplía de forma retrocompatible `obra.schema.json` y `respuesta.schema.json` con `obra_id` (continuación o descarte en sitio de obras en curso), `autocritica`, `creado_en` y el valor `"archivar"` en `respuesta.talla`. CP-614 añade proyecciones de solo lectura (`GET /api/v1/estado/{personaje}` y `GET /api/v1/resumen`) y enriquece `memoria/{personaje}` conservando compatibilidad con clientes previos.
+CP-002 ya contrasta ejemplos en ambos lenguajes, rechaza coordenadas en los planes y prueba el rechazo epoca_obsoleta en Core. CP-203 llevará la época al transporte. CP-403 la comprobará también al recibir la textura de una obra. CP-414 amplía de forma retrocompatible `obra.schema.json` y `respuesta.schema.json` con `obra_id` (continuación o descarte en sitio de obras en curso), `autocritica`, `creado_en` y el valor `"archivar"` en `respuesta.talla`. CP-614 añade proyecciones de solo lectura (`GET /api/v1/estado/{personaje}` y `GET /api/v1/resumen`) y enriquece `memoria/{personaje}` conservando compatibilidad con clientes previos. Asimismo, `pulso.schema.json` añade los campos opcionales y retrocompatibles `nombre` (`interlocutor`, `relaciones[]`, `compromisos_proximos[]`) y `de_nombre` (`hechos.regalo_recibido`) para transportar el nombre real de cada jugador multijugador junto a su referencia técnica `farmer:<id>`.
 
 ## Alternativas descartadas
 

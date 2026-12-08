@@ -234,6 +234,10 @@ namespace CorazonPelican.Core.Memoria
     [DataContract]
     public sealed class RelacionEstado
     {
+        [JsonPropertyName("nombre")]
+        [DataMember(Name = "nombre")]
+        public string? Nombre { get; set; }
+
         [JsonPropertyName("impresion")]
         [DataMember(Name = "impresion")]
         public string Impresion { get; set; } = "";

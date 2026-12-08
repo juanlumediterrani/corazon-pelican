@@ -75,6 +75,7 @@ namespace CorazonPelican.Core.Api
     {
         [JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
         [JsonPropertyName("con")] public string Con { get; set; } = string.Empty;
+        [JsonPropertyName("nombre")] public string? Nombre { get; set; }
         [JsonPropertyName("prosa")] public string Prosa { get; set; } = string.Empty;
         [JsonPropertyName("plazo_juego")] public TiempoJuego PlazoJuego { get; set; } = new();
         [JsonPropertyName("estado")] public string? Estado { get; set; }
@@ -102,6 +103,7 @@ namespace CorazonPelican.Core.Api
 
     public sealed class RelacionMemoria
     {
+        [JsonPropertyName("nombre")] public string? Nombre { get; set; }
         [JsonPropertyName("impresion")] public string Impresion { get; set; } = string.Empty;
         [JsonPropertyName("ultima_vez")] public TiempoJuego? UltimaVez { get; set; }
         [JsonPropertyName("corazones")] public int? Corazones { get; set; }
