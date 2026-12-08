@@ -5,6 +5,7 @@ using System.Text.Json;
 using CorazonPelican.Core.Api;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Idioma;
 using CorazonPelican.Core.Perfil;
 
 namespace CorazonPelican.Core.Memoria
@@ -287,7 +288,12 @@ namespace CorazonPelican.Core.Memoria
             string personaje,
             string epoca = "",
             TiempoJuego? ahora = null,
-            ConfigHumor? configHumor = null)
+            ConfigHumor? configHumor = null,
+            int? diaActual = null,
+            bool tallaPendienteHoy = false,
+            bool tieneMesaTalla = false,
+            IReadOnlyDictionary<string, int>? corazonesObservados = null,
+            IReadOnlyDictionary<string, (string Objeto, string? Gusto)>? regalosObservados = null)
         {
             if (estado is null)
             {
@@ -328,29 +334,64 @@ namespace CorazonPelican.Core.Memoria
                     .ToList(),
                 Relaciones = estado.Relaciones.ToDictionary(
                     kv => kv.Key,
-                    kv => new RelacionMemoria
+                    kv =>
                     {
-                        Impresion = kv.Value.Impresion,
-                        UltimaVez = kv.Value.UltimaVez is null
-                            ? null
-                            : new TiempoJuego
-                            {
-                                Dia = kv.Value.UltimaVez.Dia,
-                                Hora = kv.Value.UltimaVez.Hora,
-                            },
+                        var corazones = corazonesObservados is not null && corazonesObservados.TryGetValue(kv.Key, out var corObs)
+                            ? corObs
+                            : kv.Value.Corazones;
+                        var ultimoRegalo = kv.Value.UltimoRegalo;
+                        var ultimoGusto = kv.Value.UltimoGusto;
+                        if (string.IsNullOrWhiteSpace(ultimoRegalo)
+                            && regalosObservados is not null
+                            && regalosObservados.TryGetValue(kv.Key, out var regaloObs))
+                        {
+                            ultimoRegalo = regaloObs.Objeto;
+                            ultimoGusto ??= regaloObs.Gusto;
+                        }
+
+                        return new RelacionMemoria
+                        {
+                            Impresion = kv.Value.Impresion,
+                            UltimaVez = kv.Value.UltimaVez is null
+                                ? null
+                                : new TiempoJuego
+                                {
+                                    Dia = kv.Value.UltimaVez.Dia,
+                                    Hora = kv.Value.UltimaVez.Hora,
+                                },
+                            Corazones = corazones,
+                            Etiqueta = corazones is int corVal ? EtiquetaRelacion(corVal) : null,
+                            UltimoRegalo = ultimoRegalo,
+                            UltimoGusto = ultimoGusto,
+                        };
                     },
                     StringComparer.Ordinal),
                 Compromisos = estado.Compromisos
-                    .Select(c => new CompromisoProximo
+                    .Select(c =>
                     {
-                        Id = c.Id,
-                        Con = c.Destinatario,
-                        Prosa = string.IsNullOrWhiteSpace(c.Tipo) ? c.Objeto : $"{c.Tipo}: {c.Objeto}",
-                        PlazoJuego = new TiempoJuego
+                        var plazoPropuesto = c.Prorroga?.PlazoPropuesto ?? c.PlazoPropuesto;
+                        return new CompromisoMemoria
                         {
-                            Dia = c.PlazoVigente?.Dia ?? 1,
-                            Hora = c.PlazoVigente?.Hora ?? 600,
-                        },
+                            Id = c.Id,
+                            Con = c.Destinatario,
+                            Prosa = string.IsNullOrWhiteSpace(c.Tipo) ? c.Objeto : $"{c.Tipo}: {c.Objeto}",
+                            PlazoJuego = new TiempoJuego
+                            {
+                                Dia = c.PlazoVigente?.Dia ?? 1,
+                                Hora = c.PlazoVigente?.Hora ?? 600,
+                            },
+                            Estado = string.IsNullOrWhiteSpace(c.Estado) ? null : c.Estado,
+                            ProrrogaEstado = c.Prorroga is null || string.IsNullOrWhiteSpace(c.Prorroga.Estado)
+                                ? null
+                                : c.Prorroga.Estado,
+                            PlazoPropuesto = plazoPropuesto is null
+                                ? null
+                                : new TiempoJuego
+                                {
+                                    Dia = plazoPropuesto.Dia,
+                                    Hora = plazoPropuesto.Hora,
+                                },
+                        };
                     })
                     .ToList(),
                 Portafolio = estado.Portafolio
@@ -372,12 +413,111 @@ namespace CorazonPelican.Core.Memoria
                         Intentos = o.Intentos,
                         Texto = o.Texto,
                         Precio = o.Precio,
+                        Autocritica = o.Autocritica,
+                        CreadoEn = o.CreadoEn is null
+                            ? null
+                            : new TiempoJuego { Dia = o.CreadoEn.Dia, Hora = o.CreadoEn.Hora },
                     })
                     .ToList(),
                 Humor = humorVigente,
+                Talla = ConstruirTallaMemoria(estado, diaActual ?? ahora?.Dia, tallaPendienteHoy, tieneMesaTalla),
+                ResumenPortafolio = ConstruirResumenPortafolio(estado.Portafolio),
             };
 
             return instantanea;
+        }
+
+        internal static string EtiquetaRelacion(int corazones) => corazones switch
+        {
+            >= 6 => TextosMotor.T("alguien de confianza"),
+            >= 3 => TextosMotor.T("una cara conocida"),
+            _ => TextosMotor.T("alguien con quien apenas has tratado"),
+        };
+
+        private static TallaMemoria? ConstruirTallaMemoria(
+            EstadoPersonaje estado,
+            int? diaActual,
+            bool tallaPendienteHoy,
+            bool tieneMesaTalla)
+        {
+            var terminadas = estado.EsculturasTerminadas ?? new List<PiezaTallada>();
+            var pieza = estado.Escultura;
+            if (!tieneMesaTalla && pieza is null && terminadas.Count == 0)
+            {
+                return null;
+            }
+
+            var diaRef = Math.Max(1, diaActual ?? pieza?.UltimoDia ?? 1);
+            return new TallaMemoria
+            {
+                Id = pieza?.Id,
+                Motivo = pieza?.Motivo,
+                Etapa = pieza is null
+                    ? null
+                    : (pieza.Etapa >= 0 && pieza.Etapa < SesionTalla.Etapas.Count
+                        ? SesionTalla.Etapas[pieza.Etapa]
+                        : pieza.Etapa.ToString()),
+                EtapaIndice = pieza?.Etapa,
+                EtapasTotales = SesionTalla.Etapas.Count,
+                UltimoDia = pieza?.UltimoDia,
+                PendienteHoy = tallaPendienteHoy,
+                Opciones = tieneMesaTalla
+                    ? SesionTalla.Opciones(pieza, diaRef).ToList()
+                    : new List<string>(),
+                TerminadasTotal = terminadas.Count,
+                UltimasTerminadas = terminadas.Count == 0
+                    ? null
+                    : terminadas
+                        .Skip(Math.Max(0, terminadas.Count - 5))
+                        .Select(t => new PiezaTallada
+                        {
+                            Id = t.Id,
+                            Motivo = t.Motivo,
+                            Etapa = t.Etapa,
+                            UltimoDia = t.UltimoDia,
+                        })
+                        .ToList(),
+            };
+        }
+
+        private static ResumenPortafolioApi ConstruirResumenPortafolio(IReadOnlyList<ObraPortafolio> portafolio)
+        {
+            var porEstado = new Dictionary<string, int>(StringComparer.Ordinal);
+            var porFormato = new Dictionary<string, int>(StringComparer.Ordinal);
+            var total = 0;
+            string? ultimaObraId = null;
+
+            foreach (var obra in portafolio)
+            {
+                if (obra is null)
+                {
+                    continue;
+                }
+
+                total++;
+                if (!string.IsNullOrWhiteSpace(obra.Estado))
+                {
+                    porEstado[obra.Estado] = porEstado.GetValueOrDefault(obra.Estado) + 1;
+                }
+
+                if (!string.IsNullOrWhiteSpace(obra.Formato))
+                {
+                    porFormato[obra.Formato] = porFormato.GetValueOrDefault(obra.Formato) + 1;
+                }
+
+                if (!string.IsNullOrWhiteSpace(obra.ObraId))
+                {
+                    ultimaObraId = obra.ObraId;
+                }
+            }
+
+            return new ResumenPortafolioApi
+            {
+                Total = total,
+                PorEstado = porEstado,
+                PorFormato = porFormato,
+                UltimaObraId = ultimaObraId,
+            };
         }
 
         /// <summary>Proyecta la prosa de los recuerdos del personaje (incluidos los heredados sin origen).</summary>
@@ -449,7 +589,10 @@ namespace CorazonPelican.Core.Memoria
                 Contadores = origen.Contadores,
                 IntencionActiva = origen.IntencionActiva,
                 Escultura = origen.Escultura,
+                EsculturasTerminadas = origen.EsculturasTerminadas,
                 Humor = origen.Humor,
+                IniciativaSocial = origen.IniciativaSocial,
+                SucesosHumorAplicados = origen.SucesosHumorAplicados,
             };
         }
     }

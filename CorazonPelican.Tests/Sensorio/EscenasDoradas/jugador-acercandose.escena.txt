@@ -1,4 +1,4 @@
-Es por la mañana en primavera. El aire llega claro y sin nubes. La luz entra limpia y deja ver los contrastes sin esfuerzo. Te encuentras en el claro del bosque donde dibujas en primavera. Tienes delante a Ana, muy cerca (al norte); es alguien de confianza. Adviertes el arroyo al oeste como parte del fondo. Notas un movimiento ligero de un animal al este.
+Es por la mañana en primavera. El aire llega claro y sin nubes. La luz entra limpia y deja ver los contrastes sin esfuerzo. Te encuentras en el claro del bosque. Tienes delante a Ana, muy cerca (al norte); es alguien de confianza. Adviertes el arroyo al oeste como parte del fondo. Notas un movimiento ligero de un animal al este.
 
 — Hechos —
 hora 11:00 · primavera 10 · soleado · luz clara · energía alta
@@ -10,7 +10,7 @@ entidades:
 lugares:
 - tu_casa — tu casa
 - mesa_de_esculpir — tu mesa de esculpir
-- claro_del_bosque — el claro del bosque donde dibujas en primavera
+- claro_del_bosque — el claro del bosque
 - playa — la playa, junto a las rocas
 - plaza — la plaza del pueblo
 - saloon — el Saloon

@@ -18,6 +18,7 @@ namespace CorazonPelican.Core.Sensorio.Prosa
     public sealed class PlantillasProsa
     {
         public const int MinimoVariantesFoco = 3;
+        public const string FranjaNocheTardia = "noche_tardia";
 
         public static readonly IReadOnlyList<string> EstacionesRequeridas = new[]
         {
@@ -156,12 +157,13 @@ namespace CorazonPelican.Core.Sensorio.Prosa
 
         public static string ClaveFranja(int hora) => hora switch
         {
-            < 600 or >= 2400 => "madrugada",
+            < 600 => "madrugada",
             < 1200 => "manana",
             < 1500 => "mediodia",
             < 1730 => "tarde",
             < 2000 => "atardecer",
-            _ => "noche",
+            < 2400 => "noche",
+            _ => FranjaNocheTardia,
         };
 
         public static string ClaveLuz(double luz)
@@ -181,6 +183,16 @@ namespace CorazonPelican.Core.Sensorio.Prosa
             var diaEstacion = ((diaPositivo - 1) % 28) + 1;
             var clave = EstacionesRequeridas[indiceEstacion];
             return (clave, diaEstacion);
+        }
+
+        public static (string EstacionClave, int DiaEstacion, int Anio, string DiaSemana) CalendarioDe(int dia)
+        {
+            var diaPositivo = Math.Max(1, dia);
+            var (clave, diaEstacion) = EstacionDe(diaPositivo);
+            var anio = ((diaPositivo - 1) / 112) + 1;
+            var diasSemana = new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+            var diaSemana = diasSemana[(diaPositivo - 1) % 7];
+            return (clave, diaEstacion, anio, diaSemana);
         }
 
         internal string NombreEstacion(string clave)

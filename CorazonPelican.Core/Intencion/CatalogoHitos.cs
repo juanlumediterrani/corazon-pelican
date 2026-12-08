@@ -211,7 +211,8 @@ namespace CorazonPelican.Core.Intencion
                 resuelto,
                 idAnotacion: null,
                 limites: null,
-                estado: EstadoHito.Pendiente);
+                estado: EstadoHito.Pendiente,
+                ubicacion: lugar.Ubicacion);
 
             agenda.InsertarEntradaOrdenada(entrada);
             return new ResultadoIntegracionHito(true, "integrado", entrada);

@@ -153,4 +153,61 @@ public class TallaMesaTests
         Assert.False(motor.Talla.Observar(estado, 69, 1410, 16));
         Assert.False(motor.Talla.Observar(estado, 69, 1410, 17));
     }
+
+    [Fact]
+    public void Tras_exhibicion_de_dos_dias_ofrece_archivar_y_despeja_la_mesa_para_nueva_pieza_CP414()
+    {
+        var perfil = JsonConvert.DeserializeObject<PerfilPersonaje>(File.ReadAllText(
+            Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.json")))!;
+        var plantillas = PlantillasProsa.DesdeJson(File.ReadAllText(
+            Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.plantillas.json")));
+        var estado = new EstadoPersonaje
+        {
+            Escultura = new PiezaTallada
+            {
+                Id = "talla-ep-9",
+                Motivo = "arco",
+                Etapa = 2,
+                UltimoDia = 70,
+            },
+        };
+
+        // Día 71 (< 2 días): sigue en exhibición y no ofrece rotación todavía.
+        Assert.Empty(SesionTalla.Opciones(estado.Escultura, 71));
+
+        // Día 72 (último día + 2): ofrece ["archivar", "pausar"].
+        Assert.Equal(new[] { "archivar", "pausar" }, SesionTalla.Opciones(estado.Escultura, 72));
+
+        var mundo = Escenario.Pasarela().ALas(72, 600).Construir();
+        var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "e-archivar" };
+        PiezaTallada? eventoEscultura = new PiezaTallada { Id = "centinela" };
+        var invocacionesEvento = 0;
+        motor.EsculturaActualizada += p =>
+        {
+            invocacionesEvento++;
+            eventoEscultura = p;
+        };
+
+        var paso = motor.ProcesarPaso(mundo.Observar(), null, ahoraMs: 0, minutosJuego: 1.0);
+        var pulso = Assert.Single(paso.Pulsos);
+        Assert.Equal(
+            new[] { "archivar", "pausar" },
+            pulso.Hechos["opciones_talla"].EnumerateArray().Select(e => e.GetString()).ToArray());
+
+        var respuestaArchivar = new Respuesta
+        {
+            Pensamiento = "La pieza lleva días acabada; voy a guardarla para empezar otra.",
+            Epoca = pulso.Epoca,
+            BasadaEn = pulso.Id,
+            Talla = "archivar",
+        };
+        Assert.Equal(Resultado.Aceptada, motor.AplicarRespuesta(pulso, respuestaArchivar).Estado);
+        Assert.Null(estado.Escultura);
+        Assert.Equal(1, invocacionesEvento);
+        Assert.Null(eventoEscultura);
+        var archivada = Assert.Single(estado.EsculturasTerminadas!);
+        Assert.Equal("talla-ep-9", archivada.Id);
+        Assert.Contains(estado.Diario, e => e.ResumenProsa.Contains("arco", StringComparison.Ordinal));
+        Assert.Contains("ola", SesionTalla.Opciones(estado.Escultura, 72));
+    }
 }

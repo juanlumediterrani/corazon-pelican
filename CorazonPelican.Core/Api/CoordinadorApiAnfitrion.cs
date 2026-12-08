@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Memoria;
@@ -64,6 +66,47 @@ namespace CorazonPelican.Core.Api
                     return motor.ConstruirEscenaActualApi(obs);
                 },
                 enHiloPrincipal);
+            api.RegistrarProveedorResumen(
+                () =>
+                {
+                    var salud = api.ObtenerSalud();
+                    var resumenes = new List<ResumenPersonajeApi>();
+                    FechaJuegoApi? fechaComun = null;
+                    var nightHold = false;
+                    var festival = false;
+
+                    foreach (var pid in salud.Personajes)
+                    {
+                        var motor = obtenerMotor(pid);
+                        if (motor is null)
+                        {
+                            continue;
+                        }
+
+                        motor.Epoca = api.EpocaVigente ?? motor.Epoca;
+                        resumenes.Add(motor.ConstruirResumenPersonaje());
+                        nightHold |= motor.EnNightHold;
+                        festival |= motor.EsFestivalHoy;
+                        if (fechaComun is null && motor.UltimaObservacion is { } obs)
+                        {
+                            fechaComun = MotorHabitante.ConstruirFechaJuegoApi(obs.Dia, obs.Hora, obs.Clima, nivelLuz: null);
+                        }
+                    }
+
+                    var eventosRecientes = api.ObtenerEventos(since: 0, limite: 500).Eventos.TakeLast(10).ToList();
+                    return new ResumenMotorApi
+                    {
+                        Epoca = salud.Epoca,
+                        IdiomaInterior = salud.IdiomaInterior,
+                        MundoCargado = salud.MundoCargado,
+                        Fecha = fechaComun,
+                        NightHold = nightHold,
+                        Festival = festival,
+                        Personajes = resumenes,
+                        UltimosEventos = eventosRecientes,
+                    };
+                },
+                enHiloPrincipal);
             api.RegistrarAplicadorPorDefecto((pulso, respuesta) =>
             {
                 var motor = obtenerMotor(pulso.Personaje);
@@ -96,6 +139,7 @@ namespace CorazonPelican.Core.Api
             }
 
             api.RegistrarProveedorEscena(null);
+            api.RegistrarProveedorResumen(null);
             api.RegistrarAplicadorPorDefecto(null);
             api.RegistrarObservadorRespuestaRecibida(null);
         }

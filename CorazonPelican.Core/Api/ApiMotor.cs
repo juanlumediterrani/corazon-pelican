@@ -132,6 +132,8 @@ namespace CorazonPelican.Core.Api
         private bool proveedorMemoriaEnHiloPrincipal;
         private Func<string, EscenaActual?>? proveedorEscena;
         private bool proveedorEscenaEnHiloPrincipal;
+        private Func<ResumenMotorApi?>? proveedorResumen;
+        private bool proveedorResumenEnHiloPrincipal;
         private Action<string?>? observadorRespuestaRecibida;
 
         private bool mundoCargado;
@@ -633,6 +635,16 @@ namespace CorazonPelican.Core.Api
             }
         }
 
+        /// <summary>Registra el proveedor agregado del motor para <c>GET /api/v1/resumen</c> (CP-614).</summary>
+        public void RegistrarProveedorResumen(Func<ResumenMotorApi?>? proveedor, bool enHiloPrincipal = false)
+        {
+            lock (this.sync)
+            {
+                this.proveedorResumen = proveedor;
+                this.proveedorResumenEnHiloPrincipal = enHiloPrincipal;
+            }
+        }
+
         /// <summary>Registra el aplicador en hilo principal para <c>POST /api/v1/obras/{obra_id}/sprite</c>.</summary>
         public void RegistrarAplicadorSprite(Func<string, SolicitudSpriteObra, ResultadoSpriteApi>? aplicador)
         {
@@ -837,6 +849,64 @@ namespace CorazonPelican.Core.Api
                 Personaje = personaje,
                 ObservacionDisponible = false,
                 Escena = string.Empty,
+            });
+        }
+
+        /// <summary>Consulta el resumen agregado de habitantes y últimos eventos (<c>GET /api/v1/resumen</c>, CP-614).</summary>
+        public async Task<ResultadoConsultaRecurso<ResumenMotorApi>> ObtenerResumenAsync(
+            CancellationToken tokenCancelacion = default)
+        {
+            this.RegistrarActividadCliente();
+
+            Func<ResumenMotorApi?>? proveedor;
+            bool enHiloPrincipal;
+            string? epoca;
+            string? idioma;
+            List<EventoMotor> ultimos;
+
+            lock (this.sync)
+            {
+                if (!this.mundoCargado || string.IsNullOrEmpty(this.epocaVigente))
+                {
+                    return ResultadoConsultaRecurso<ResumenMotorApi>.SinMundo();
+                }
+
+                epoca = this.epocaVigente;
+                idioma = this.idiomaInterior;
+                proveedor = this.proveedorResumen;
+                enHiloPrincipal = this.proveedorResumenEnHiloPrincipal;
+                ultimos = this.eventos.TakeLast(10).ToList();
+            }
+
+            if (proveedor is not null)
+            {
+                var resumen = enHiloPrincipal
+                    ? await this.Cola.EncolarAsync(() => proveedor(), tokenCancelacion: tokenCancelacion).ConfigureAwait(false)
+                    : proveedor();
+
+                if (resumen is not null)
+                {
+                    if (string.IsNullOrWhiteSpace(resumen.Epoca))
+                    {
+                        resumen.Epoca = epoca;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(resumen.IdiomaInterior))
+                    {
+                        resumen.IdiomaInterior = idioma;
+                    }
+
+                    resumen.MundoCargado = true;
+                    return ResultadoConsultaRecurso<ResumenMotorApi>.Ok(resumen);
+                }
+            }
+
+            return ResultadoConsultaRecurso<ResumenMotorApi>.Ok(new ResumenMotorApi
+            {
+                Epoca = epoca,
+                IdiomaInterior = idioma,
+                MundoCargado = true,
+                UltimosEventos = ultimos,
             });
         }
 

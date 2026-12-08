@@ -56,6 +56,7 @@ namespace CorazonPelican.Core.Atencion
         private readonly string modoValidacionMenciones;
         private readonly Bufer pendientesDiario;
         private readonly Dictionary<string, Banda> bandasRegistradasBufer = new(StringComparer.Ordinal);
+        private readonly HashSet<string> objetosRegistradosBuferDia = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GranjeroEnMapa> granjerosEnMapa = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> ultimaMarchaGranjero = new(StringComparer.Ordinal);
         private string? ubicacionGranjeros;
@@ -184,6 +185,9 @@ namespace CorazonPelican.Core.Atencion
         /// <summary>Se emite al enseñar, regalar o vender una obra literaria del portafolio (acto, obra, destinatarioRef).</summary>
         public event Action<string, ObraPortafolio, string?>? ObraTextoEntregada;
 
+        /// <summary>Se emite cuando la escultura sobre la mesa cambia o se archiva despejando la mesa (CP-414).</summary>
+        public event Action<PiezaTallada?>? EsculturaActualizada;
+
         public RastreadorTasaMenciones RastreadorMenciones => this.rastreadorMenciones;
 
         public Observacion? UltimaObservacion { get; private set; }
@@ -230,6 +234,11 @@ namespace CorazonPelican.Core.Atencion
         private string? errorModuloPendiente;
         private bool hayCambiosRutinaActivos;
         private readonly HashSet<string> hitosSustituidosLanzados = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string Objeto, string? Gusto)> ultimosRegalosObservados = new(StringComparer.Ordinal);
+
+        public bool EnNightHold { get; set; }
+
+        public bool EsFestivalHoy { get; set; }
 
         /// <summary>Registra actividad reciente del proceso de la mente (latido, consulta o respuesta).</summary>
         public void NotificarActividadMente(long ahoraMs, long? ultimoSincePulsos = null)
@@ -402,6 +411,7 @@ namespace CorazonPelican.Core.Atencion
             this.ultimoDiaAgenda = null;
             this.ultimoDiaBufer = null;
             this.bandasRegistradasBufer.Clear();
+            this.objetosRegistradosBuferDia.Clear();
             this.ReiniciarGranjerosEnMapa();
             this.compromisosAvisados.Clear();
             this.hitosSustituidosLanzados.Clear();
@@ -593,7 +603,7 @@ namespace CorazonPelican.Core.Atencion
                     this.Estado.IntencionActiva = null;
                 }
 
-                if (!string.IsNullOrWhiteSpace(idPlan) && this.UltimaObservacion is { } obs)
+                if (ejecutor.UltimoPlanEmitibleComoHito && !string.IsNullOrWhiteSpace(idPlan) && this.UltimaObservacion is { } obs)
                 {
                     this.Disparadores.TerminarPlanIntencion(idPlan, obs, ahoraMs);
                 }
@@ -635,19 +645,30 @@ namespace CorazonPelican.Core.Atencion
                 this.SincronizarDesdeContextoCuerpo(this.EjecutorCuerpo.Contexto);
             }
 
-            var estadoEfectivo = estadoAtencion ?? this.EstadoAtencionActual;
-            var pesosEfectivos = pesosIntencion ?? this.IntencionActivaVigente?.PesosAtencionActivos;
-            var intencionEfectiva = intencionActiva ?? this.IntencionActivaVigente?.Id ?? this.Estado.IntencionActiva?.Id;
-            var obraEfectiva = obraEnCurso ?? this.ObraEnCursoActual;
-
             var obs = NormalizarObservacion(observacion);
             this.UltimaObservacion = obs;
             this.SincronizarAgenda(obs.Dia, horario, agendaDia, condicionesDia);
+            this.AgendaActual?.SincronizarProgreso(obs.Hora);
             this.AplicarReaccionesRegaloDeObservacion(obs);
+            foreach (var ent in obs.Entidades)
+            {
+                if (ent.Categoria == CategoriaEntidad.Granjero
+                    && ent.Corazones is int cor
+                    && this.Estado.Relaciones.TryGetValue(ent.Ref, out var relExistente))
+                {
+                    relExistente.Corazones = cor;
+                }
+            }
+
+            var estadoEfectivo = estadoAtencion ?? (this.EstadoAtencionActual with { Energia = EstadoAtencion.EnergiaPorHora(obs.Hora) });
+            var pesosEfectivos = pesosIntencion ?? this.IntencionActivaVigente?.PesosAtencionActivos;
+            var intencionEfectiva = this.ResolverObjetivoIntencionActiva(intencionActiva);
+            var obraEfectiva = obraEnCurso ?? this.ObraEnCursoActual;
 
             if (this.ultimoDiaBufer is int diaPrevio && diaPrevio != obs.Dia)
             {
                 this.bandasRegistradasBufer.Clear();
+                this.objetosRegistradosBuferDia.Clear();
                 this.ReiniciarGranjerosEnMapa();
             }
 
@@ -794,12 +815,11 @@ namespace CorazonPelican.Core.Atencion
                 this.SincronizarDesdeContextoCuerpo(this.EjecutorCuerpo.Contexto);
             }
 
-            var estadoEfectivo = estadoAtencion ?? this.EstadoAtencionActual;
-            var pesosEfectivos = pesosIntencion ?? this.IntencionActivaVigente?.PesosAtencionActivos;
-            var intencionEfectiva = intencionActiva ?? this.IntencionActivaVigente?.Id ?? this.Estado.IntencionActiva?.Id;
-            var obraEfectiva = obraEnCurso ?? this.ObraEnCursoActual;
-
             var obs = NormalizarObservacion(observacion);
+            var estadoEfectivo = estadoAtencion ?? (this.EstadoAtencionActual with { Energia = EstadoAtencion.EnergiaPorHora(obs.Hora) });
+            var pesosEfectivos = pesosIntencion ?? this.IntencionActivaVigente?.PesosAtencionActivos;
+            var intencionEfectiva = this.ResolverObjetivoIntencionActiva(intencionActiva);
+            var obraEfectiva = obraEnCurso ?? this.ObraEnCursoActual;
             var contextoSaliencia = new ContextoSaliencia(
                 this.Perfil.Rasgos,
                 estadoEfectivo,
@@ -813,10 +833,15 @@ namespace CorazonPelican.Core.Atencion
             return GeneradorEscena.Generar(obs, bandasSinMutar, this.LugaresOfrecidos, this.Plantillas, contextoEscena);
         }
 
-        /// <summary>Construye el DTO <see cref="EscenaActual"/> para <c>GET /api/v1/escena/{personaje}</c> sin efectos laterales.</summary>
+        /// <summary>Construye el DTO <see cref="EscenaActual"/> para <c>GET /api/v1/escena/{personaje}</c> y <c>GET /api/v1/estado/{personaje}</c> sin efectos laterales.</summary>
         public EscenaActual ConstruirEscenaActualApi(Observacion? observacion = null)
         {
             var obs = observacion is null ? this.UltimaObservacion : NormalizarObservacion(observacion);
+            var cuerpo = this.ConstruirEstadoCuerpoApi(obs);
+            var rutina = this.ConstruirRutinaActualApi();
+            var presupuesto = this.ConstruirPresupuestoApi(obs);
+            var apertura = this.ConstruirAperturaApi();
+
             if (obs is null)
             {
                 return new EscenaActual
@@ -825,6 +850,10 @@ namespace CorazonPelican.Core.Atencion
                     Personaje = this.Perfil.Id,
                     ObservacionDisponible = false,
                     Escena = string.Empty,
+                    Cuerpo = cuerpo,
+                    Rutina = rutina,
+                    Presupuesto = presupuesto,
+                    Apertura = apertura,
                 };
             }
 
@@ -838,8 +867,149 @@ namespace CorazonPelican.Core.Atencion
                 Ubicacion = obs.Ubicacion,
                 Escena = escena.Escena,
                 Hechos = escena.ConstruirHechosPulso(),
+                Fecha = ConstruirFechaJuegoApi(escena.Apendice.Dia, escena.Apendice.Hora, escena.Apendice.Clima, escena.Apendice.NivelLuz),
+                Cuerpo = cuerpo,
+                Rutina = rutina,
+                Presupuesto = presupuesto,
+                Apertura = apertura,
             };
         }
+
+        /// <summary>Construye el resumen agregado del personaje para <c>GET /api/v1/resumen</c> (CP-614).</summary>
+        public ResumenPersonajeApi ConstruirResumenPersonaje()
+        {
+            var obs = this.UltimaObservacion;
+            TiempoJuego? ahora = obs is not null
+                ? new TiempoJuego { Dia = Math.Max(1, obs.Dia), Hora = Math.Clamp(obs.Hora, HoraJuego.InicioDia, HoraJuego.FinDia) }
+                : null;
+            var humor = this.Estado.Humor is null
+                ? null
+                : GestorHumor.ObtenerVigente(this.Estado, ahora ?? this.Estado.Humor.CreadoEn, this.Perfil.ObtenerConfigHumor(), disiparSiDebil: ahora is not null);
+            var cont = this.Disparadores.Contadores;
+
+            string? tallaResumen = null;
+            if (this.Estado.Escultura is { } pieza)
+            {
+                var etapaTxt = pieza.Etapa >= 0 && pieza.Etapa < SesionTalla.Etapas.Count
+                    ? SesionTalla.Etapas[pieza.Etapa]
+                    : pieza.Etapa.ToString();
+                tallaResumen = $"{pieza.Motivo} ({etapaTxt} · {pieza.Etapa + 1}/{SesionTalla.Etapas.Count})";
+            }
+
+            return new ResumenPersonajeApi
+            {
+                Personaje = this.Perfil.Id,
+                Ubicacion = obs?.Ubicacion,
+                HumorResumen = humor?.Resumen,
+                HumorIntensidad = humor?.Intensidad,
+                HumorValencia = humor?.Valencia,
+                Controlado = this.EjecutorCuerpo?.Contexto.Medios.EstaReclamado ?? false,
+                MenteHabilitada = this.MenteHabilitada,
+                MenteCaida = this.menteCaidaReportada,
+                IntencionActiva = this.ResolverObjetivoIntencionActiva(),
+                PulsosGastados = cont?.OrdinariosLibresGastados ?? 0,
+                PulsosMax = this.Disparadores.CupoOrdinarioDia,
+                ObrasTotal = this.Estado.Portafolio.Count,
+                ObrasTerminadas = this.Estado.Portafolio.Count(o => o?.Estado == EstadosObra.Terminada),
+                TallaResumen = tallaResumen,
+                CompromisosActivos = this.Estado.Compromisos.Count(c =>
+                    c is not null && !string.Equals(c.Estado, "incumplido", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(c.Estado, "cumplido", StringComparison.OrdinalIgnoreCase)),
+                TotalDegradaciones = this.TotalDegradaciones,
+            };
+        }
+
+        internal static FechaJuegoApi ConstruirFechaJuegoApi(int dia, int hora, string? clima, string? nivelLuz)
+        {
+            var diaValido = Math.Max(1, dia);
+            var horaValida = Math.Clamp(hora, HoraJuego.InicioDia, HoraJuego.FinDia);
+            var (estacion, diaEstacion, anio, diaSemana) = PlantillasProsa.CalendarioDe(diaValido);
+            return new FechaJuegoApi
+            {
+                Estacion = estacion,
+                DiaEstacion = diaEstacion,
+                Anio = anio,
+                DiaSemana = diaSemana,
+                HoraTexto = $"{(horaValida / 100) % 24:00}:{Math.Abs(horaValida % 100):00}",
+                Franja = PlantillasProsa.ClaveFranja(horaValida),
+                Clima = clima ?? string.Empty,
+                NivelLuz = nivelLuz ?? string.Empty,
+            };
+        }
+
+        private EstadoCuerpoApi ConstruirEstadoCuerpoApi(Observacion? obs)
+        {
+            var energia = obs is not null ? EstadoAtencion.EnergiaPorHora(obs.Hora) : this.EstadoAtencionActual.Energia;
+            return new EstadoCuerpoApi
+            {
+                Controlado = this.EjecutorCuerpo?.Contexto.Medios.EstaReclamado ?? false,
+                Ocupado = this.EjecutorCuerpo?.Ocupado ?? false,
+                Sentada = this.EjecutorCuerpo?.Sentada ?? false,
+                AccionContinua = this.EjecutorCuerpo?.Continua ?? this.EjecutorCuerpo?.Contexto.AccionContinua,
+                ObraEnCurso = this.ObraEnCursoActual,
+                IntencionActivaId = this.ResolverIdIntencionActiva(),
+                IntencionActivaObjetivo = this.ResolverObjetivoIntencionActiva(),
+                Energia = energia,
+                Atencion = this.EstadoAtencionActual.Apertura < 0.9 ? "estrecha" : "abierta",
+                MenteHabilitada = this.MenteHabilitada,
+                MenteCaida = this.menteCaidaReportada,
+                UltimoMotivoDegradacion = this.UltimoMotivoDegradacion,
+                TotalDegradaciones = this.TotalDegradaciones,
+            };
+        }
+
+        private RutinaActualApi ConstruirRutinaActualApi()
+        {
+            var agenda = this.AgendaActual?.Entradas
+                .OrderBy(e => e.Hora)
+                .Select(e => new EntradaAgendaEstadoApi
+                {
+                    Hito = e.Hito,
+                    Hora = e.Hora,
+                    Prosa = e.Prosa,
+                    Estado = e.Estado,
+                    Anotacion = e.IdAnotacion,
+                })
+                .ToList() ?? new List<EntradaAgendaEstadoApi>();
+
+            return new RutinaActualApi
+            {
+                ClaveHorario = this.AgendaActual?.ClaveHorario,
+                NightHold = this.EnNightHold,
+                Festival = this.EsFestivalHoy,
+                Agenda = agenda,
+            };
+        }
+
+        private PresupuestoApi ConstruirPresupuestoApi(Observacion? obs)
+        {
+            var cont = this.Disparadores.Contadores;
+            var dia = cont?.Dia ?? Math.Max(1, obs?.Dia ?? 1);
+            return new PresupuestoApi
+            {
+                Dia = dia,
+                OrdinariosGastados = cont?.OrdinariosLibresGastados ?? 0,
+                OrdinariosMax = this.Disparadores.CupoOrdinarioDia,
+                ExtrasCompromisosGastados = cont?.ExtrasCompromisosGastados ?? 0,
+                ExtrasCompromisosMax = this.Disparadores.ExtraCompromisosDia,
+                DespertarEmitido = cont?.DespertarEmitido ?? false,
+                AcostarseEmitido = cont?.AcostarseEmitido ?? false,
+                Interlocuciones = cont?.Interlocuciones ?? 0,
+                Anticipaciones = cont?.Anticipaciones ?? 0,
+            };
+        }
+
+        private List<NivelAperturaApi> ConstruirAperturaApi()
+            => this.Perfil.Apertura
+                .OrderBy(a => a.DesdeCorazones)
+                .Select(a => new NivelAperturaApi
+                {
+                    DesdeCorazones = a.DesdeCorazones,
+                    Ensenar = a.Ensenar,
+                    Encargos = a.Encargos,
+                    Regalar = a.Regalar,
+                })
+                .ToList();
 
         /// <summary>
         /// Fuerza un pulso manual (<c>cp_pulso</c>) respetando la contabilidad del presupuesto ordinario.
@@ -1041,7 +1211,8 @@ namespace CorazonPelican.Core.Atencion
 
             if (respuesta.Obra is not null)
             {
-                var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, this.Perfil);
+                var diaObra = pulso.TiempoJuego?.Dia is > 0 ? pulso.TiempoJuego.Dia : (this.UltimaObservacion?.Dia ?? 1);
+                var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, this.Perfil, this.Estado, diaObra);
                 if (errorObra is not null)
                 {
                     motivos.Add(errorObra);
@@ -1231,7 +1402,18 @@ namespace CorazonPelican.Core.Atencion
 
             if (respuesta.Talla != null)
             {
-                this.Talla.Elegir(respuesta.Talla, diaMenciones);
+                if (string.Equals(respuesta.Talla, SesionTalla.OpcionArchivar, StringComparison.Ordinal))
+                {
+                    if (this.Talla.Archivar(this.Estado, diaMenciones, obsVigente.Hora))
+                    {
+                        this.EsculturaActualizada?.Invoke(this.Estado.Escultura);
+                    }
+                }
+                else
+                {
+                    this.Talla.Elegir(respuesta.Talla, diaMenciones);
+                }
+
                 this.ultimoPulsoTalla = pulso.Id;
             }
 
@@ -1353,7 +1535,7 @@ namespace CorazonPelican.Core.Atencion
                         agendaDia,
                         this.EstadoAtencionActual,
                         this.IntencionActivaVigente?.PesosAtencionActivos,
-                        this.IntencionActivaVigente?.Id,
+                        this.ResolverObjetivoIntencionActiva(),
                         this.ObraEnCursoActual,
                         origenTelemetria: Motivos.Interlocucion);
                     return pulso;
@@ -1536,7 +1718,7 @@ namespace CorazonPelican.Core.Atencion
                 agendaDia,
                 this.EstadoAtencionActual,
                 this.IntencionActivaVigente?.PesosAtencionActivos,
-                this.IntencionActivaVigente?.Id,
+                this.ResolverObjetivoIntencionActiva(),
                 this.ObraEnCursoActual,
                 origenTelemetria: Motivos.Interlocucion);
 
@@ -1648,7 +1830,8 @@ namespace CorazonPelican.Core.Atencion
         /// <summary>Proyecta la instantánea de memoria para la API aplicando la atenuación vigente del humor.</summary>
         public InstantaneaMemoria ConstruirInstantaneaMemoria()
         {
-            TiempoJuego? ahora = this.UltimaObservacion is { } obs
+            var obs = this.UltimaObservacion;
+            TiempoJuego? ahora = obs is not null
                 ? new TiempoJuego
                 {
                     Dia = Math.Max(1, obs.Dia),
@@ -1656,12 +1839,30 @@ namespace CorazonPelican.Core.Atencion
                 }
                 : null;
 
+            Dictionary<string, int>? corazones = null;
+            if (obs is not null)
+            {
+                foreach (var ent in obs.Entidades)
+                {
+                    if (ent.Categoria == CategoriaEntidad.Granjero && ent.Corazones is int cor)
+                    {
+                        corazones ??= new Dictionary<string, int>(StringComparer.Ordinal);
+                        corazones[ent.Ref] = cor;
+                    }
+                }
+            }
+
             return Consolidacion.ProyectarInstantaneaMemoria(
                 this.Estado,
                 this.Perfil.Id,
                 this.Epoca,
                 ahora,
-                this.Perfil.ObtenerConfigHumor());
+                this.Perfil.ObtenerConfigHumor(),
+                diaActual: obs?.Dia ?? this.Estado.Contadores?.Dia,
+                tallaPendienteHoy: this.Talla.Pendiente,
+                tieneMesaTalla: this.Perfil.MesaTalla != null,
+                corazonesObservados: corazones,
+                regalosObservados: this.ultimosRegalosObservados.Count > 0 ? this.ultimosRegalosObservados : null);
         }
 
         private (Pulso Pulso, EscenaGenerada Escena) EmitirPulsoDesdeDisparo(
@@ -1722,9 +1923,12 @@ namespace CorazonPelican.Core.Atencion
             pulso.Huella = this.Huella.EmitirPulso(diaPulso, this.Plantillas);
             pulso.Agenda = this.ConstruirAgenda(disparo, horario, agendaDia);
 
-            if (!string.IsNullOrWhiteSpace(intencionActiva))
+            var idIntencion = this.ResolverIdIntencionActiva();
+            if (!string.IsNullOrWhiteSpace(intencionActiva) || !string.IsNullOrWhiteSpace(idIntencion))
             {
-                pulso.IntencionActiva = new IntencionActiva { Id = intencionActiva, Objetivo = intencionActiva };
+                var id = string.IsNullOrWhiteSpace(idIntencion) ? intencionActiva! : idIntencion;
+                var objetivo = string.IsNullOrWhiteSpace(intencionActiva) ? id : intencionActiva;
+                pulso.IntencionActiva = new IntencionActiva { Id = id, Objetivo = objetivo };
             }
 
             var interlocutorRef = motivoPulso == Motivos.Interlocucion
@@ -1995,6 +2199,16 @@ namespace CorazonPelican.Core.Atencion
                 if (this.bandasRegistradasBufer.TryGetValue(enBanda.Ref, out var previa) && enBanda.Banda <= previa)
                 {
                     continue;
+                }
+
+                if (entidad.Categoria == CategoriaEntidad.Objeto && !string.IsNullOrWhiteSpace(entidad.Nombre))
+                {
+                    var claveObjeto = $"{obs.Ubicacion}:{entidad.Nombre.Trim()}";
+                    if (!this.objetosRegistradosBuferDia.Add(claveObjeto))
+                    {
+                        this.bandasRegistradasBufer[enBanda.Ref] = enBanda.Banda;
+                        continue;
+                    }
                 }
 
                 var prosa = GeneradorAccion.GenerarPercepcion(entidad, enBanda.Banda, obs.Dia, this.Plantillas);
@@ -2291,6 +2505,28 @@ namespace CorazonPelican.Core.Atencion
             return new Observacion(dia, hora, string.Empty, 0, 0, 1.0, "despejado", entidades);
         }
 
+        private string? ResolverObjetivoIntencionActiva(string? overrideIntencion = null)
+        {
+            if (!string.IsNullOrWhiteSpace(overrideIntencion))
+            {
+                return overrideIntencion;
+            }
+
+            if (!string.IsNullOrWhiteSpace(this.IntencionActivaVigente?.Objetivo))
+            {
+                return this.IntencionActivaVigente.Objetivo;
+            }
+
+            return !string.IsNullOrWhiteSpace(this.Estado.IntencionActiva?.Objetivo)
+                ? this.Estado.IntencionActiva.Objetivo
+                : null;
+        }
+
+        private string? ResolverIdIntencionActiva()
+            => !string.IsNullOrWhiteSpace(this.IntencionActivaVigente?.Id)
+                ? this.IntencionActivaVigente.Id
+                : this.Estado.IntencionActiva?.Id;
+
         private ContextoEscena CrearContextoEscena(
             EstadoAtencion? estadoAtencion,
             IReadOnlyDictionary<string, double>? pesosIntencion,
@@ -2328,6 +2564,12 @@ namespace CorazonPelican.Core.Atencion
                 if (suceso is not null && EsSucesoRegalo(suceso.Tipo))
                 {
                     GestorHumor.AplicarReaccionRegalo(this.Estado, obs, suceso, configHumor);
+                    if (!string.IsNullOrWhiteSpace(suceso.ActorRef) && !string.IsNullOrWhiteSpace(suceso.ObjetoNombre))
+                    {
+                        this.ultimosRegalosObservados[suceso.ActorRef.Trim()] = (
+                            suceso.ObjetoNombre.Trim(),
+                            GustosRegalo.Normalizar(suceso.Gusto));
+                    }
                 }
             }
         }

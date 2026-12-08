@@ -387,6 +387,7 @@ namespace CorazonPelican.Core.Memoria
                 Contadores = origen.Contadores,
                 IntencionActiva = origen.IntencionActiva,
                 Escultura = origen.Escultura,
+                EsculturasTerminadas = origen.EsculturasTerminadas,
                 Humor = origen.Humor,
                 IniciativaSocial = origen.IniciativaSocial,
                 SucesosHumorAplicados = origen.SucesosHumorAplicados,

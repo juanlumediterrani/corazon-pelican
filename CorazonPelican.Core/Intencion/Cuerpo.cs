@@ -899,6 +899,8 @@ namespace CorazonPelican.Core.Intencion
         private AccionCuerpo? actual;
         private bool planEnCurso;
         private string? idPlanActual;
+        private bool planTuvoEsperaORuta;
+        private bool planTerminoEnContinuaORutina;
 
         public EjecutorCuerpo(ContextoEjecucionAccion contexto)
         {
@@ -918,6 +920,9 @@ namespace CorazonPelican.Core.Intencion
         public string? Continua => this.Contexto.AccionContinua;
 
         public bool Sentada => this.Contexto.Sentada;
+
+        /// <summary>Indica si el último plan concluido implicó desplazamiento/espera real y no cerró en acción continua o retorno a rutina (CP-217).</summary>
+        public bool UltimoPlanEmitibleComoHito { get; private set; }
 
         /// <summary>Notificado cada vez que una acción inicia válidamente (para volcar su prosa al búfer).</summary>
         public event Action<PasoPlan, long>? AccionIniciada;
@@ -942,6 +947,9 @@ namespace CorazonPelican.Core.Intencion
             this.actual = null;
             this.idPlanActual = idPlan;
             this.planEnCurso = true;
+            this.planTuvoEsperaORuta = false;
+            this.planTerminoEnContinuaORutina = false;
+            this.UltimoPlanEmitibleComoHito = false;
 
             foreach (var paso in pasos)
             {
@@ -1038,6 +1046,7 @@ namespace CorazonPelican.Core.Intencion
 
                 if (accion.Estado == EstadoEjecucionAccion.EnCurso)
                 {
+                    this.planTuvoEsperaORuta = true;
                     this.actual = accion;
                     return;
                 }
@@ -1054,6 +1063,7 @@ namespace CorazonPelican.Core.Intencion
                 var idTerminado = this.idPlanActual;
                 this.planEnCurso = false;
                 this.idPlanActual = null;
+                this.UltimoPlanEmitibleComoHito = this.planTuvoEsperaORuta && !this.planTerminoEnContinuaORutina;
                 this.Sucesos.Add(new SucesoCuerpoEjecucion(ahoraMs, TipoSucesoCuerpo.PlanTerminado, "plan", idTerminado));
                 this.PlanTerminado?.Invoke(idTerminado, ahoraMs);
             }
@@ -1068,12 +1078,14 @@ namespace CorazonPelican.Core.Intencion
                 this.cola.Clear();
                 this.planEnCurso = false;
                 this.idPlanActual = null;
+                this.UltimoPlanEmitibleComoHito = false;
                 this.AccionBloqueada?.Invoke(accion.Paso, motivo, ahoraMs);
                 return;
             }
 
             if (accion.Estado == EstadoEjecucionAccion.Cumplida)
             {
+                this.planTerminoEnContinuaORutina = accion.EsContinua || accion is AccionVolverARutina;
                 this.Sucesos.Add(new SucesoCuerpoEjecucion(
                     ahoraMs,
                     TipoSucesoCuerpo.AccionTerminada,

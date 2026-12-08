@@ -1,8 +1,10 @@
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Intencion;
+using CorazonPelican.Core.Memoria;
 using CorazonPelican.Core.Perfil;
 using CorazonPelican.Core.Sensorio;
+using CorazonPelican.Core.Sensorio.Prosa;
 using CorazonPelican.Tests.Simulacion;
 using Newtonsoft.Json;
 
@@ -317,5 +319,128 @@ public class DisparadoresTests
         Assert.Equal(disparadoresUno.ValorIntegrador, disparadoresCuarenta.ValorIntegrador, precision: 6);
         Assert.True(disparadoresCuarenta.ValorIntegrador < perfil.Umbrales.Deriva);
         Assert.DoesNotContain(disparos, d => d.Motivo == Motivos.Deriva);
+    }
+
+    [Fact]
+    public void Planes_instantaneos_o_volver_a_rutina_no_emiten_bucle_de_hitos_y_escena_usa_objetivo_legible()
+    {
+        var perfil = Leah();
+        perfil.Umbrales.Deriva = 1_000;
+        var plantillas = PlantillasProsa.DesdeJson(File.ReadAllText(
+            Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.plantillas.json")));
+        var mundo = Escenario.Pasarela().ALas(68, 1000).Construir(perfil.Lexico);
+        var estado = new EstadoPersonaje();
+        var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "ep-cp217" };
+        var cuerpo = new CuerpoSimuladoConMedios(mundo);
+        var ejecutor = new EjecutorCuerpo(new ContextoEjecucionAccion(cuerpo, motor.LugaresOfrecidos));
+        motor.ConectarEjecutorCuerpo(ejecutor, () => mundo.Reloj.MilisegundosReales);
+
+        var pulsoInicio = motor.ForzarPulso(mundo.Observar(), ahoraMs: 0).Pulso!;
+        var respVolver = new Respuesta
+        {
+            Pensamiento = "Vuelvo a mi rutina habitual.",
+            Epoca = pulsoInicio.Epoca,
+            BasadaEn = pulsoInicio.Id,
+            Intencion = new IntencionPropuesta
+            {
+                Objetivo = "volver a trabajar en calma",
+                Porque = "no quiero forzar nada ahora",
+                Plan = new List<PasoPlan>
+                {
+                    new() { Accion = "murmurar", Texto = "De vuelta al trabajo." },
+                    new() { Accion = "volver_a_rutina" },
+                },
+            },
+        };
+        Assert.Equal(Resultado.Aceptada, motor.AplicarRespuesta(pulsoInicio, respVolver).Estado);
+
+        var pulsosEmitidos = new List<Pulso>();
+        for (var i = 0; i < 8; i++)
+        {
+            mundo.Reloj.Avanzar(250);
+            ejecutor.AvanzarTick(mundo.Reloj.MilisegundosReales);
+            var paso = motor.ProcesarPaso(mundo.Observar(), null, mundo.Reloj.MilisegundosReales, 0.25);
+            pulsosEmitidos.AddRange(paso.Pulsos);
+        }
+
+        Assert.DoesNotContain(pulsosEmitidos, p => p.Hito?.Origen == HitosRutina.OrigenIntencion);
+
+        // Un plan con ruta real sí expone su objetivo legible mientras está activo (nunca "int-N").
+        var pulsoCamino = motor.ForzarPulso(mundo.Observar(), ahoraMs: mundo.Reloj.MilisegundosReales).Pulso!;
+        var respCamino = new Respuesta
+        {
+            Pensamiento = "Cruzaré hacia la orilla norte.",
+            Epoca = pulsoCamino.Epoca,
+            BasadaEn = pulsoCamino.Id,
+            Intencion = new IntencionPropuesta
+            {
+                Objetivo = "observar los sauces de la orilla norte",
+                Porque = "la luz es limpia",
+                Plan = new List<PasoPlan> { new() { Accion = "ir_a", Lugar = "orilla_norte" } },
+            },
+        };
+        Assert.Equal(Resultado.Aceptada, motor.AplicarRespuesta(pulsoCamino, respCamino).Estado);
+        var escenaEnCamino = motor.PrevisualizarEscena(mundo.Observar());
+        Assert.Contains("observar los sauces de la orilla norte", escenaEnCamino.Escena);
+        Assert.DoesNotContain($"int-{pulsoCamino.Id}", escenaEnCamino.Escena);
+    }
+
+    [Fact]
+    public void AgendaDia_sincroniza_hitos_pasados_como_cumplido_sin_sobreescribir_saltados()
+    {
+        var perfil = Leah();
+        var horario = new HorarioDia("Mon", new[]
+        {
+            new EntradaHorario(900, "LeahHouse", 3, 7, "leah_sculpt"),
+            new EntradaHorario(1100, "SeedShop", 11, 23),
+            new EntradaHorario(1700, "LeahHouse", 8, 5),
+            new EntradaHorario(2400, "LeahHouse", 2, 4, "leah_sleep"),
+        });
+        var agenda = AgendaDia.DesdeHorario(horario, perfil);
+        agenda.MarcarEstado("Mon:1100", EstadoHito.Saltado);
+
+        agenda.SincronizarProgreso(1730);
+
+        Assert.Equal(EstadoHito.Cumplido, agenda.Buscar("Mon:900")!.Estado);
+        Assert.Equal(EstadoHito.Saltado, agenda.Buscar("Mon:1100")!.Estado);
+        Assert.Equal(EstadoHito.Pendiente, agenda.Buscar("Mon:1700")!.Estado);
+        Assert.Equal(EstadoHito.Pendiente, agenda.Buscar("Mon:2400")!.Estado);
+    }
+
+    private sealed class CuerpoSimuladoConMedios : IMediosCuerpo
+    {
+        private readonly FakeWorld mundo;
+
+        public CuerpoSimuladoConMedios(FakeWorld mundo) => this.mundo = mundo;
+
+        public string UbicacionActual => this.mundo.Personaje.Ubicacion;
+        public int CasillaX => this.mundo.Personaje.X;
+        public int CasillaY => this.mundo.Personaje.Y;
+        public bool EstaReclamado { get; private set; }
+        public bool EstaEnAnimacionActividad => false;
+        public EstadoRutaCuerpo EstadoRutaActual { get; private set; } = EstadoRutaCuerpo.Inactiva;
+        public string? MotivoBloqueoRuta => null;
+        public long DuracionAsentamientoSentarseMs => 0;
+
+        public void ReclamarControl(string motivo) => this.EstaReclamado = true;
+        public bool IniciarRutaHacia(Lugar destino, int orientacionFinal)
+        {
+            this.EstadoRutaActual = EstadoRutaCuerpo.EnCurso;
+            return true;
+        }
+        public void DetenerMovimiento() => this.EstadoRutaActual = EstadoRutaCuerpo.Inactiva;
+        public bool AdoptarPosturaSentada(Lugar destino, int orientacion) => true;
+        public bool IntentarMirarObjetivo(string objetivoRef) => true;
+        public bool PuedeDibujar(out string? motivoBloqueo) { motivoBloqueo = null; return true; }
+        public bool IniciarDibujo(string? obraId) => true;
+        public void DetenerAnimacionActividad() { }
+        public bool HacerGesto(string tipo) => true;
+        public bool Murmurar(string texto) => true;
+        public bool VolverARutina()
+        {
+            this.EstaReclamado = false;
+            this.EstadoRutaActual = EstadoRutaCuerpo.Inactiva;
+            return true;
+        }
     }
 }

@@ -37,6 +37,9 @@ namespace CorazonPelican.Core.Memoria
 
         [DataMember(Name = "escultura"), JsonPropertyName("escultura")] public PiezaTallada? Escultura { get; set; }
 
+        [DataMember(Name = "esculturas_terminadas"), JsonPropertyName("esculturas_terminadas")]
+        public List<PiezaTallada>? EsculturasTerminadas { get; set; }
+
         [JsonPropertyName("portafolio")]
         [DataMember(Name = "portafolio")]
         public List<ObraPortafolio> Portafolio { get; set; } = new();
@@ -238,6 +241,18 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("ultima_vez")]
         [DataMember(Name = "ultima_vez")]
         public TiempoJuego? UltimaVez { get; set; }
+
+        [JsonPropertyName("corazones")]
+        [DataMember(Name = "corazones")]
+        public int? Corazones { get; set; }
+
+        [JsonPropertyName("ultimo_regalo")]
+        [DataMember(Name = "ultimo_regalo")]
+        public string? UltimoRegalo { get; set; }
+
+        [JsonPropertyName("ultimo_gusto")]
+        [DataMember(Name = "ultimo_gusto")]
+        public string? UltimoGusto { get; set; }
     }
 
     [DataContract]
@@ -290,6 +305,14 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("destinatario")]
         [DataMember(Name = "destinatario")]
         public string? Destinatario { get; set; }
+
+        [JsonPropertyName("autocritica")]
+        [DataMember(Name = "autocritica")]
+        public string? Autocritica { get; set; }
+
+        [JsonPropertyName("creado_en")]
+        [DataMember(Name = "creado_en")]
+        public TiempoJuego? CreadoEn { get; set; }
     }
 
     [DataContract]

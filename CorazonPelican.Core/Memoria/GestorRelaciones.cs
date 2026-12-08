@@ -171,7 +171,53 @@ namespace CorazonPelican.Core.Memoria
                 Dia = Math.Max(1, pulso.TiempoJuego?.Dia ?? rel.UltimaVez?.Dia ?? 1),
                 Hora = Math.Clamp(pulso.TiempoJuego?.Hora ?? rel.UltimaVez?.Hora ?? HoraJuego.InicioDia, HoraJuego.InicioDia, HoraJuego.FinDia),
             };
+            EnriquecerDesdePulse(rel, con, pulso);
             return null;
+        }
+
+        private static void EnriquecerDesdePulse(RelacionEstado rel, string con, Pulso pulso)
+        {
+            if (pulso.Hechos is null)
+            {
+                return;
+            }
+
+            if (pulso.Hechos.TryGetValue("cerca", out var cercaElem)
+                && cercaElem.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in cercaElem.EnumerateArray())
+                {
+                    if (item.ValueKind == System.Text.Json.JsonValueKind.Object
+                        && item.TryGetProperty("ref", out var refProp)
+                        && string.Equals(refProp.GetString(), con, StringComparison.Ordinal)
+                        && item.TryGetProperty("corazones", out var corProp)
+                        && corProp.TryGetInt32(out var corVal))
+                    {
+                        rel.Corazones = corVal;
+                        break;
+                    }
+                }
+            }
+
+            if (pulso.Hechos.TryGetValue("regalo_recibido", out var regaloElem)
+                && regaloElem.ValueKind == System.Text.Json.JsonValueKind.Object
+                && regaloElem.TryGetProperty("de", out var deProp)
+                && string.Equals(deProp.GetString(), con, StringComparison.Ordinal))
+            {
+                if (regaloElem.TryGetProperty("objeto", out var objProp)
+                    && objProp.ValueKind == System.Text.Json.JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(objProp.GetString()))
+                {
+                    rel.UltimoRegalo = objProp.GetString()!.Trim();
+                }
+
+                if (regaloElem.TryGetProperty("gusto", out var gustoProp)
+                    && gustoProp.ValueKind == System.Text.Json.JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(gustoProp.GetString()))
+                {
+                    rel.UltimoGusto = gustoProp.GetString()!.Trim();
+                }
+            }
         }
 
         /// <summary>Proyecta a <c>pulso.relaciones</c> las impresiones vigentes de personas relevantes en el pulso.</summary>

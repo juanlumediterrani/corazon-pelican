@@ -12,7 +12,7 @@
     "lugares": [
       { "id": "tu_casa", "ubicacion": "LeahHouse", "area": [8, 5, 1, 1], "prosa": "tu casa" },
       { "id": "mesa_de_esculpir", "ubicacion": "LeahHouse", "area": [3, 7, 1, 1], "prosa": "tu mesa de esculpir" },
-      { "id": "claro_del_bosque", "ubicacion": "Forest", "area": [33, 25, 1, 1], "prosa": "el claro del bosque donde dibujas en primavera" },
+      { "id": "claro_del_bosque", "ubicacion": "Forest", "area": [33, 25, 1, 1], "prosa": "el claro del bosque" },
       { "id": "playa", "ubicacion": "Beach", "area": [72, 18, 1, 1], "prosa": "la playa, junto a las rocas" },
       { "id": "plaza", "ubicacion": "Town", "area": [86, 66, 1, 1], "prosa": "la plaza del pueblo" },
       { "id": "saloon", "ubicacion": "Saloon", "area": [2, 20, 1, 1], "prosa": "el Saloon" },

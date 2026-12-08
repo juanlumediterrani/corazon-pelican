@@ -745,7 +745,7 @@ class CicloMente:
             if (
                 isinstance(obra, dict)
                 and obra.get("formato") in FORMATOS_TEXTO
-                and "intentos" not in obra
+                and int(obra.get("intentos") or 0) <= 0
                 and obra.get("estado") != "descartada"
             ):
                 obra_final, llamadas_extra = elaborar_obra_texto(
@@ -770,7 +770,7 @@ class CicloMente:
             elif (
                 isinstance(obra, dict)
                 and obra.get("formato") in FORMATOS_VISUALES
-                and "intentos" not in obra
+                and int(obra.get("intentos") or 0) <= 0
                 and obra.get("estado") != "descartada"
             ):
                 obra_final, res_taller, llamadas_extra = elaborar_obra_visual(

@@ -10,6 +10,8 @@ namespace CorazonPelican.Core.Sensorio
     {
         public const double LuzNoche = 0.2;
         public const double LuzInterior = 0.85;
+        public const double LuzInteriorNoche = 0.55;
+        public const double LuzInteriorMadrugada = 0.20;
 
         public static double Calcular(
             int hora,
@@ -20,7 +22,14 @@ namespace CorazonPelican.Core.Sensorio
         {
             if (!esExterior)
             {
-                return LuzInterior;
+                if (hora >= 2400)
+                {
+                    return LuzInteriorMadrugada;
+                }
+
+                return HoraJuego.MinutosDesdeInicio(hora) >= HoraJuego.MinutosDesdeInicio(horaOcaso)
+                    ? LuzInteriorNoche
+                    : LuzInterior;
             }
 
             var minutosActuales = HoraJuego.MinutosDesdeInicio(hora);

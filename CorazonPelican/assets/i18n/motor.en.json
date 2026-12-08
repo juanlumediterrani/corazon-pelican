@@ -91,5 +91,16 @@
   "cuadro_mediano": "medium painting",
   "apunte": "note",
   "poema": "poem",
-  "manuscrito": "manuscript"
+  "manuscrito": "manuscript",
+  "un instante": "a moment",
+  "Has empezado a preparar «{0}».": "You have started preparing “{0}”.",
+  "Has guardado tu escultura terminada de {0} y despejado la mesa.": "You have put away your finished {0} sculpture and cleared the table.",
+  "saludo": "greeting",
+  "sorpresa": "surprise",
+  "alegria": "joy",
+  "duda": "doubt",
+  "enfado": "anger",
+  "tristeza": "sadness",
+  "corazon": "affection",
+  "pensativa": "thoughtfulness"
 }

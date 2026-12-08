@@ -8,7 +8,7 @@ import unicodedata
 from collections.abc import Callable
 from typing import Any
 
-from mente.idioma import t
+from mente.idioma import idioma_actual, para_pulso, t
 from mente.ensamblador import PromptEnsamblado, construir_prefijo_sistema
 from mente.modelos import ErrorModeloError, ModeloMente, PresupuestoTokensAgotadoError
 
@@ -178,6 +178,7 @@ def _prompt_redaccion(
     decision: dict[str, Any],
     critica_previa: str | None,
 ) -> PromptEnsamblado:
+    idioma_interior = pulso.get("idioma_interior") or idioma_actual()
     lineas = [
         t("Escena actual: {valor}").format(valor=pulso.get('escena', '')),
         t("Formato elegido: {valor}").format(valor=formato),
@@ -192,7 +193,7 @@ def _prompt_redaccion(
         t("Redacta el texto completo de esta obra manteniendo tu voz, economía verbal y un detalle concreto de la escena. "
           "Responde exclusivamente con JSON `{ \"texto\": \"...\" }`.")
     )
-    return PromptEnsamblado(sistema=construir_prefijo_sistema(voz), usuario="\n".join(lineas))
+    return PromptEnsamblado(sistema=construir_prefijo_sistema(voz, idioma_interior), usuario="\n".join(lineas))
 
 
 def _prompt_autocritica(
@@ -202,6 +203,7 @@ def _prompt_autocritica(
     decision: dict[str, Any],
     texto: str,
 ) -> PromptEnsamblado:
+    idioma_interior = pulso.get("idioma_interior") or idioma_actual()
     lineas = [
         t("Escena de origen: {valor}").format(valor=pulso.get('escena', '')),
         t("Obra ({formato}): «{titulo}» — tema: {tema}").format(formato=formato, titulo=decision.get('titulo', ''), tema=decision.get('tema', '')),
@@ -213,7 +215,7 @@ def _prompt_autocritica(
         t("2. ¿Queda anclado a la escena o memoria reales?"),
         t("Devuelve JSON `{ \"aceptada\": bool, \"nota\": \"...\", \"texto_revisado\"?: \"...\" }`."),
     ]
-    return PromptEnsamblado(sistema=construir_prefijo_sistema(voz), usuario="\n".join(lineas))
+    return PromptEnsamblado(sistema=construir_prefijo_sistema(voz, idioma_interior), usuario="\n".join(lineas))
 
 
 def elaborar_obra_texto(
@@ -228,14 +230,40 @@ def elaborar_obra_texto(
     al_llamar_modelo: Callable[[PromptEnsamblado, dict[str, Any] | str], None] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Ejecuta redacción y autocrítica de obra en texto con tope estricto de 2 intentos."""
+    with para_pulso(pulso.get("idioma_interior")):
+        return _elaborar_obra_texto_interno(
+            pulso,
+            voz,
+            obra_propuesta,
+            modelo,
+            recuerdos=recuerdos,
+            max_intentos=max_intentos,
+            puede_llamar=puede_llamar,
+            al_llamar_modelo=al_llamar_modelo,
+        )
+
+
+def _elaborar_obra_texto_interno(
+    pulso: dict[str, Any],
+    voz: str,
+    obra_propuesta: dict[str, Any],
+    modelo: ModeloMente,
+    *,
+    recuerdos: list[Any] | None = None,
+    max_intentos: int = MAX_INTENTOS_AUTOCRITICA,
+    puede_llamar: Callable[[], bool] | None = None,
+    al_llamar_modelo: Callable[[PromptEnsamblado, dict[str, Any] | str], None] | None = None,
+) -> tuple[dict[str, Any], int]:
     formato = str(obra_propuesta.get("formato") or "")
+    obra_id = str(obra_propuesta.get("obra_id") or "").strip()
     decision = dict(obra_propuesta.get("decision") or {})
+    nota_decision_original = str(decision.get("nota") or "").strip()
     limite = max(1, min(int(max_intentos), MAX_INTENTOS_AUTOCRITICA))
 
     llamadas_extra = 0
     texto_actual = str(obra_propuesta.get("texto") or "").strip()
     critica_previa: str | None = None
-    ultima_nota = str(decision.get("nota") or "").strip() or t("borrador pendiente de revisión")
+    ultima_nota = nota_decision_original or t("borrador pendiente de revisión")
     intentos_realizados = 0
 
     for intento in range(1, limite + 1):
@@ -281,14 +309,18 @@ def elaborar_obra_texto(
 
         anclada = tiene_anclaje_en_escena(pulso, decision, texto_candidato, recuerdos=recuerdos)
         if aceptada and texto_candidato and anclada:
-            decision_final = {**decision, "nota": nota}
-            return {
+            decision_final = {**decision, "nota": nota_decision_original or nota}
+            salida: dict[str, Any] = {
                 "formato": formato,
                 "decision": decision_final,
                 "texto": texto_candidato,
+                "autocritica": nota,
                 "estado": "terminada",
                 "intentos": intento,
-            }, llamadas_extra
+            }
+            if obra_id:
+                salida["obra_id"] = obra_id
+            return salida, llamadas_extra
 
         critica_previa = nota if anclada else t("{nota} (cita al menos un detalle concreto de la escena o memoria)").format(nota=nota)
         texto_actual = ""
@@ -296,10 +328,14 @@ def elaborar_obra_texto(
     if intentos_realizados == 0 and str(obra_propuesta.get("texto") or "").strip():
         intentos_realizados = 1
 
-    decision_descartada = {**decision, "nota": ultima_nota}
-    return {
+    decision_descartada = {**decision, "nota": nota_decision_original or ultima_nota}
+    salida_descartada: dict[str, Any] = {
         "formato": formato,
         "decision": decision_descartada,
+        "autocritica": ultima_nota,
         "estado": "descartada",
         "intentos": min(limite, intentos_realizados),
-    }, llamadas_extra
+    }
+    if obra_id:
+        salida_descartada["obra_id"] = obra_id
+    return salida_descartada, llamadas_extra

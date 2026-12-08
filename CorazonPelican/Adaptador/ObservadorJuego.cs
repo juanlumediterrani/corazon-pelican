@@ -73,7 +73,8 @@ namespace CorazonPelican.Adaptador
             }
 
             ubicacion ??= npc.currentLocation;
-            var dia = Game1.Date?.TotalDays ?? 0;
+            var diaCero = Game1.Date?.TotalDays ?? 0;
+            var dia = CalendarioJuego.DiaJuegoActual();
             var hora = Game1.timeOfDay;
             var casillaNpc = npc.TilePoint;
 
@@ -107,7 +108,7 @@ namespace CorazonPelican.Adaptador
             var entidades = new List<EntidadObservada>();
             var sucesos = new List<SucesoObservado>();
 
-            this.ObservarGranjeros(npc, ubicacion, nombreUbicacion, casillaNpc, dia, esOpaco, entidades, sucesos);
+            this.ObservarGranjeros(npc, ubicacion, nombreUbicacion, casillaNpc, dia, diaCero, esOpaco, entidades, sucesos);
             this.ObservarPersonajesYMascotas(npc, ubicacion, nombreUbicacion, casillaNpc, esOpaco, entidades);
             this.ObservarAnimales(ubicacion, nombreUbicacion, casillaNpc, esOpaco, entidades);
             this.ObservarObjetos(ubicacion, nombreUbicacion, casillaNpc, esOpaco, entidades);
@@ -124,6 +125,7 @@ namespace CorazonPelican.Adaptador
             string nombreUbicacion,
             Point casillaNpc,
             int dia,
+            int diaCero,
             Func<int, int, bool> esOpaco,
             List<EntidadObservada> entidades,
             List<SucesoObservado> sucesos)
@@ -159,7 +161,7 @@ namespace CorazonPelican.Adaptador
                     && granjero.friendshipData.TryGetValue(npc.Name, out var amistad)
                     && amistad.GiftsToday > 0
                     && amistad.LastGiftDate is not null
-                    && amistad.LastGiftDate.TotalDays == dia)
+                    && amistad.LastGiftDate.TotalDays == diaCero)
                 {
                     string? objetoId = null;
                     string? objetoNombre = null;
@@ -297,6 +299,8 @@ namespace CorazonPelican.Adaptador
             Func<int, int, bool> esOpaco,
             List<EntidadObservada> entidades)
         {
+            Dictionary<string, EntidadObservada>? mejoresTriviales = null;
+
             foreach (var par in ubicacion.Objects.Pairs)
             {
                 var obj = par.Value;
@@ -321,7 +325,7 @@ namespace CorazonPelican.Adaptador
                 var distancia = EntidadObservada.CalcularDistancia(casillaNpc.X, casillaNpc.Y, x, y);
                 var nombre = string.IsNullOrWhiteSpace(obj.DisplayName) ? obj.Name : obj.DisplayName;
 
-                entidades.Add(new EntidadObservada(
+                var entidad = new EntidadObservada(
                     IdentidadesObservacion.Objeto(nombreUbicacion, x, y, idObjeto),
                     CategoriaEntidad.Objeto,
                     string.IsNullOrWhiteSpace(nombre) ? idObjeto : nombre,
@@ -330,8 +334,59 @@ namespace CorazonPelican.Adaptador
                     y,
                     EtiquetasDeObjeto(obj),
                     Visible: visible,
-                    Distancia: distancia));
+                    Distancia: distancia);
+
+                var claveTrivial = ResolverClaveObjetoTrivial(obj);
+                if (claveTrivial is null)
+                {
+                    entidades.Add(entidad);
+                    continue;
+                }
+
+                mejoresTriviales ??= new Dictionary<string, EntidadObservada>(StringComparer.Ordinal);
+                if (!mejoresTriviales.TryGetValue(claveTrivial, out var previa)
+                    || EsMejorRepresentanteTerreno(
+                        encontrada: true,
+                        previa.Visible,
+                        previa.Distancia ?? double.MaxValue,
+                        previa.Y,
+                        previa.X,
+                        visible,
+                        distancia,
+                        y,
+                        x))
+                {
+                    mejoresTriviales[claveTrivial] = entidad;
+                }
             }
+
+            if (mejoresTriviales is not null)
+            {
+                foreach (var entidad in mejoresTriviales.Values)
+                {
+                    entidades.Add(entidad);
+                }
+            }
+        }
+
+        private static string? ResolverClaveObjetoTrivial(StardewValley.Object obj)
+        {
+            if (obj.IsWeeds())
+            {
+                return "weeds";
+            }
+
+            if (obj.IsTwig())
+            {
+                return "twig";
+            }
+
+            if (obj.Name == "Stone" || obj.QualifiedItemId is "(O)343" or "(O)450" or "(O)668" or "(O)670")
+            {
+                return "stone";
+            }
+
+            return null;
         }
 
         private void ObservarMuebles(

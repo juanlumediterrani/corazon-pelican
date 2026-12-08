@@ -84,9 +84,11 @@ namespace CorazonPelican.Core.Contrato
 
     public sealed class ObraPropuesta
     {
+        [JsonPropertyName("obra_id")] public string? ObraId { get; set; }
         [JsonPropertyName("formato")] public string Formato { get; set; } = "";
         [JsonPropertyName("decision")] public DecisionObra Decision { get; set; } = new();
         [JsonPropertyName("texto")] public string? Texto { get; set; }
+        [JsonPropertyName("autocritica")] public string? Autocritica { get; set; }
         [JsonPropertyName("estado")] public string? Estado { get; set; }
         [JsonPropertyName("intentos")] public int? Intentos { get; set; }
     }

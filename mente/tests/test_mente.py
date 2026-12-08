@@ -302,6 +302,38 @@ class TestEnsambladorYModelos:
         assert "Hay alguien en la pasarela" in prompt_b.usuario
         assert "comp-12" in prompt_b.usuario
 
+    def test_estrechar_y_ensamblar_cp218_evitan_rechazos_e_ids_crudos_de_talla(self):
+        pulso_solitario = {
+            "id": 50,
+            "epoca": "ep-cp218",
+            "personaje": "leah",
+            "motivo": "deriva",
+            "tiempo_juego": {"dia": 70, "hora": 1000},
+            "escena": "Estás sola en tu taller junto a la mesa.",
+            "hechos": {
+                "energia": "media",
+                "cerca": [],
+                "pieza_en_mesa": {"id": "talla-ep-999", "motivo": "ola", "etapa": "desbaste"},
+                "formatos_obra": ["apunte", "poema"],
+            },
+            "acciones_disponibles": ["ir_a(mesa)", "esperar"],
+            "lugares": [{"id": "mesa", "prosa": "la mesa de tallar"}],
+            "obras": [
+                {"id": "elliott-0001", "estado": "terminada", "prosa": "poema: Ya acabado"},
+                {"id": "elliott-0002", "estado": "en_curso", "prosa": "apunte: Borrador en marcha"},
+            ],
+            "bufer": [],
+            "huella": {"desde_ultimo_pensamiento_min_juego": 15, "entidades": []},
+        }
+        prompt = ensamblar_prompt(VOZ_LEAH, pulso_solitario)
+        assert "talla-ep-999" not in prompt.usuario
+        assert "ola (etapa: desbaste)" in prompt.usuario
+
+        esquema = estrechar_esquema(pulso_solitario)
+        assert "actos" not in esquema["properties"]
+        assert esquema["properties"]["intencion"]["properties"]["plan"]["minItems"] == 1
+        assert esquema["properties"]["obra"]["properties"]["obra_id"]["enum"] == ["elliott-0002"]
+
     def test_enrutado_configuracion_sin_claves_reales(self, monkeypatch):
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
         modelo_fake = crear_modelo(ConfigModelo(proveedor="fake", modelo="fake-mente"))

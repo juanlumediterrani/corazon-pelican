@@ -52,6 +52,9 @@ namespace CorazonPelican.Core.Atencion
         /// <summary>Luz por debajo de la cual «se ha puesto el sol».</summary>
         public const double LuzAnochecer = 0.5;
 
+        /// <summary>Enfriamiento mínimo en milisegundos reales entre hitos consecutivos nacidos de intención (CP-217).</summary>
+        public const long EnfriamientoHitoIntencionMs = 10_000;
+
         private readonly PerfilPersonaje perfil;
         private readonly PresupuestoPulsos presupuesto;
         private readonly Integrador integrador;
@@ -66,6 +69,7 @@ namespace CorazonPelican.Core.Atencion
         private int? horaAnterior;
         private int siguienteEntrada;
         private long inicioPlanRutinaMs;
+        private long? ultimoHitoIntencionMs;
         private bool? deDia;
         private string? clima;
         private bool haObservadoAlMenosUnPaso;
@@ -79,6 +83,10 @@ namespace CorazonPelican.Core.Atencion
         }
 
         public ContadoresPulsos? Contadores => this.presupuesto.Estado;
+
+        public int CupoOrdinarioDia => this.presupuesto.CupoOrdinarioDia;
+
+        public int ExtraCompromisosDia => this.presupuesto.ExtraCompromisosDia;
 
         public bool TieneCupoOrdinarioDisponible => this.presupuesto.TieneCupoOrdinarioDisponible;
 
@@ -115,6 +123,7 @@ namespace CorazonPelican.Core.Atencion
             this.Omitidos.Clear();
             this.anticipadoActivoRef = null;
             this.UltimoPulsoMs = null;
+            this.ultimoHitoIntencionMs = null;
             this.integrador.Reiniciar();
             this.refractario.Reiniciar();
             this.deDia = null;
@@ -265,10 +274,16 @@ namespace CorazonPelican.Core.Atencion
         /// </summary>
         public void TerminarPlanIntencion(string idPlan, Observacion observacion, long ahoraMs)
         {
-            var inicio = this.planesIntencion.GetValueOrDefault(idPlan, ahoraMs);
+            var teniaInicio = this.planesIntencion.TryGetValue(idPlan, out var inicio);
             this.planesIntencion.Remove(idPlan);
             var hito = HitosRutina.DeIntencion(idPlan, this.perfil.Rutina);
-            if (hito.OmitirSiYaPenso && this.UltimoPulsoMs > inicio)
+            var sinTiempoReal = teniaInicio && ahoraMs <= inicio;
+            var enEnfriamientoIntencion = this.ultimoHitoIntencionMs is long previo
+                && ((ahoraMs - previo) < EnfriamientoHitoIntencionMs || this.refractario.EnVentana(ahoraMs));
+
+            if (sinTiempoReal
+                || enEnfriamientoIntencion
+                || (hito.OmitirSiYaPenso && this.UltimoPulsoMs > inicio))
             {
                 this.Omitidos.Add(hito);
                 return;
@@ -347,6 +362,7 @@ namespace CorazonPelican.Core.Atencion
             this.presupuesto.AbrirDia(o.Dia);
             this.salienciaAnterior.Clear();
             this.anticipadoActivoRef = null;
+            this.ultimoHitoIntencionMs = null;
 
             // Amanecer con lluvia no es «empezar a llover»: luz y clima se toman de nuevo como referencia.
             this.deDia = null;
@@ -464,6 +480,10 @@ namespace CorazonPelican.Core.Atencion
             if (this.presupuesto.Admitir(candidato))
             {
                 salida.Add(candidato);
+                if (candidato.Motivo == Motivos.Hito && candidato.Hito?.Origen == HitosRutina.OrigenIntencion)
+                {
+                    this.ultimoHitoIntencionMs = candidato.MilisegundosReales;
+                }
             }
             else if (candidato.Motivo == Motivos.Compromiso)
             {

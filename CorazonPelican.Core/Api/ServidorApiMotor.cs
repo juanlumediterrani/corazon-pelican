@@ -501,6 +501,32 @@ namespace CorazonPelican.Core.Api
                 return;
             }
 
+            if (IntentarExtraerPersonaje(ruta, $"{RutaBase}/estado/", out var personajeEstado))
+            {
+                if (metodo != "GET")
+                {
+                    await EscribirMetodoNoPermitidoAsync(res, "GET").ConfigureAwait(false);
+                    return;
+                }
+
+                var consulta = await this.motor.ObtenerEscenaAsync(personajeEstado, ct).ConfigureAwait(false);
+                await ResponderRecursoAsync(res, consulta, personajeEstado).ConfigureAwait(false);
+                return;
+            }
+
+            if (ruta == $"{RutaBase}/resumen")
+            {
+                if (metodo != "GET")
+                {
+                    await EscribirMetodoNoPermitidoAsync(res, "GET").ConfigureAwait(false);
+                    return;
+                }
+
+                var consultaResumen = await this.motor.ObtenerResumenAsync(ct).ConfigureAwait(false);
+                await ResponderRecursoAsync(res, consultaResumen, "resumen").ConfigureAwait(false);
+                return;
+            }
+
             if (IntentarExtraerObraSprite(ruta, out var obraIdSprite))
             {
                 if (metodo != "POST")

@@ -716,7 +716,11 @@ namespace CorazonPelican.Core.Dialogo
                 return ResultadoTurnoDialogo.Rechazar(new[] { errorMemoria });
             }
 
-            var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, contexto.Perfil);
+            var errorObra = GestorPortafolio.ValidarPropuesta(
+                respuesta.Obra,
+                contexto.Perfil,
+                contexto.Estado,
+                contexto.Observacion.Dia);
             if (errorObra is not null)
             {
                 return ResultadoTurnoDialogo.Rechazar(new[] { errorObra });

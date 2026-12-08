@@ -96,7 +96,7 @@ namespace CorazonPelican.Core.Intencion
             ValidarPesosAtencion(propuesta.PesosAtencion, motivos);
 
             var ofrecidos = lugaresOfrecidos ?? perfil.Lexico.OfrecerLugares(_ => true);
-            ValidarPlan(propuesta.Plan, observacion, perfil, ofrecidos, obrasConocidas, objetivosConocidos, acercarsePermitidos, motivos);
+            ValidarPlan(propuesta.Plan, observacion, perfil, ofrecidos, agenda, obrasConocidas, objetivosConocidos, acercarsePermitidos, motivos);
 
             if (propuesta.CambiosRutina is { Count: > 0 } && agenda is not null)
             {
@@ -229,6 +229,7 @@ namespace CorazonPelican.Core.Intencion
             Observacion observacion,
             PerfilPersonaje perfil,
             LugaresOfrecidos ofrecidos,
+            AgendaDia? agenda,
             IReadOnlyCollection<string>? obrasConocidas,
             IReadOnlyCollection<string>? objetivosConocidos,
             IReadOnlyCollection<string>? acercarsePermitidos,
@@ -245,7 +246,7 @@ namespace CorazonPelican.Core.Intencion
 
             for (var i = 0; i < plan.Count; i++)
             {
-                ValidarPaso(plan[i], $"intencion.plan[{i}]", observacion, perfil, ofrecidos, obrasConocidas, objetivosConocidos, acercarsePermitidos, motivos);
+                ValidarPaso(plan[i], $"intencion.plan[{i}]", observacion, perfil, ofrecidos, agenda, obrasConocidas, objetivosConocidos, acercarsePermitidos, motivos);
             }
         }
 
@@ -255,6 +256,7 @@ namespace CorazonPelican.Core.Intencion
             Observacion observacion,
             PerfilPersonaje perfil,
             LugaresOfrecidos ofrecidos,
+            AgendaDia? agenda,
             IReadOnlyCollection<string>? obrasConocidas,
             IReadOnlyCollection<string>? objetivosConocidos,
             IReadOnlyCollection<string>? acercarsePermitidos,
@@ -306,7 +308,7 @@ namespace CorazonPelican.Core.Intencion
             {
                 case "ir_a":
                 case "sentarse":
-                    ValidarPasoLugar(paso, campoPaso, ofrecidos, motivos);
+                    ValidarPasoLugar(paso, campoPaso, observacion, ofrecidos, agenda, motivos);
                     break;
 
                 case "mirar":
@@ -366,7 +368,9 @@ namespace CorazonPelican.Core.Intencion
         private static void ValidarPasoLugar(
             PasoPlan paso,
             string campoPaso,
+            Observacion observacion,
             LugaresOfrecidos ofrecidos,
+            AgendaDia? agenda,
             List<MotivoRechazo> motivos)
         {
             if (string.IsNullOrWhiteSpace(paso.Lugar))
@@ -404,6 +408,26 @@ namespace CorazonPelican.Core.Intencion
                     $"{campoPaso}.lugar",
                     $"el lugar «{lugar.Prosa}» todavía no tiene un área alcanzable"));
                 return;
+            }
+
+            if (paso.Accion == "ir_a" && observacion.Hora >= 2130)
+            {
+                var esInteriorDomestico = lugar.Ubicacion.EndsWith("House", StringComparison.Ordinal);
+                var mismaUbicacion = !string.IsNullOrWhiteSpace(observacion.Ubicacion)
+                    && string.Equals(lugar.Ubicacion, observacion.Ubicacion, StringComparison.Ordinal);
+                var permitidoEnAgendaNocturna = agenda is not null
+                    && agenda.Entradas.Any(e =>
+                        e.Hora >= 2130
+                        && e.Estado is not (EstadoHito.Saltado or EstadoHito.Cumplido)
+                        && string.Equals(e.Ubicacion, lugar.Ubicacion, StringComparison.Ordinal));
+                if (!esInteriorDomestico && !mismaUbicacion && !permitidoEnAgendaNocturna)
+                {
+                    motivos.Add(new MotivoRechazo(
+                        "hora_tardia_exterior",
+                        $"{campoPaso}.lugar",
+                        $"ya es demasiado tarde para salir hacia «{lugar.Prosa}»"));
+                    return;
+                }
             }
 
             if (paso.Accion == "sentarse" && !lugar.Sentable)

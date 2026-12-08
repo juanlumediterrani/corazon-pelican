@@ -219,6 +219,31 @@ def estrechar_esquema(
     if not personas or not defs["idEpisodio"]["enum"]:
         props.pop("relacion", None)
 
+    hechos_pulso = pulso.get("hechos") or {}
+    if not pulso.get("interlocutor") and not (hechos_pulso.get("cerca") or []) and not hechos_pulso.get("regalo_recibido"):
+        props.pop("actos", None)
+
+    intencion_schema = props.get("intencion")
+    if isinstance(intencion_schema, dict):
+        int_props = intencion_schema.get("properties")
+        if isinstance(int_props, dict) and isinstance(int_props.get("plan"), dict):
+            int_props["plan"]["minItems"] = 1
+
+    obra_schema = props.get("obra")
+    if isinstance(obra_schema, dict) and isinstance(obra_schema.get("properties"), dict):
+        obra_props = obra_schema["properties"]
+        obras_en_curso = _deduplicar(
+            item["id"]
+            for item in (pulso.get("obras") or [])
+            if isinstance(item, dict)
+            and isinstance(item.get("id"), str)
+            and item.get("estado") == "en_curso"
+        )
+        if obras_en_curso:
+            obra_props["obra_id"] = {"type": "string", "enum": obras_en_curso}
+        else:
+            obra_props.pop("obra_id", None)
+
     agenda_prop = esquema.get("properties", {}).get("agenda")
     if isinstance(agenda_prop, dict):
         items_prop = agenda_prop.get("items")

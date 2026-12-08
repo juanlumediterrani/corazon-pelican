@@ -449,4 +449,167 @@ public class ObraTextoTests
 
         Assert.Empty(estadoElliott.Portafolio);
     }
+
+    [Fact]
+    public void Continuacion_por_obra_id_cupo_diario_titulo_duplicado_y_autocritica_separada_CP414()
+    {
+        var perfil = CargarPerfil("elliott");
+        var plantillas = CargarPlantillas("elliott");
+        var estado = new EstadoPersonaje();
+        var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "ep-elliott-cp414" };
+        var obs = ObservacionPlaya(dia: 68, hora: 900);
+
+        // 1. Primera obra en_curso en el día 68.
+        var p1 = motor.ForzarPulso(obs, ahoraMs: 1_000).Pulso!;
+        var res1 = motor.AplicarRespuesta(p1, new Respuesta
+        {
+            BasadaEn = p1.Id,
+            Epoca = p1.Epoca,
+            Pensamiento = "Empiezo un apunte en la orilla.",
+            Obra = new ObraPropuesta
+            {
+                Formato = "apunte",
+                Estado = EstadosObra.EnCurso,
+                Decision = new DecisionObra
+                {
+                    Titulo = "Marea baja",
+                    Tema = "el mar retrocediendo",
+                    Composicion = "dos párrafos",
+                    Paleta = "tinta azul",
+                    Nota = "capturar el ritmo del mar",
+                },
+                Texto = "El mar retrocede despacio en la orilla.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Aceptada, res1.Estado);
+        Assert.Equal("elliott-0001", res1.ObraId);
+
+        // 2. Continuar esa obra por obra_id la actualiza in-place y guarda autocritica aparte de decision.nota.
+        var p2 = motor.ForzarPulso(obs, ahoraMs: 2_000).Pulso!;
+        var resCont = motor.AplicarRespuesta(p2, new Respuesta
+        {
+            BasadaEn = p2.Id,
+            Epoca = p2.Epoca,
+            Pensamiento = "Termino el apunte iniciado.",
+            Obra = new ObraPropuesta
+            {
+                ObraId = "elliott-0001",
+                Formato = "apunte",
+                Estado = EstadosObra.Terminada,
+                Decision = new DecisionObra
+                {
+                    Titulo = "Marea baja",
+                    Tema = "el mar retrocediendo",
+                    Composicion = "dos párrafos",
+                    Paleta = "tinta azul",
+                    Nota = "capturar el ritmo del mar",
+                },
+                Texto = "El mar deja líneas claras sobre la arena.",
+                Autocritica = "Fiel a la voz de Elliott sin exceso retórico.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Aceptada, resCont.Estado);
+        var unica = Assert.Single(estado.Portafolio);
+        Assert.Equal("elliott-0001", unica.ObraId);
+        Assert.Equal(EstadosObra.Terminada, unica.Estado);
+        Assert.Equal("capturar el ritmo del mar", unica.Decision!.Nota);
+        Assert.Equal("Fiel a la voz de Elliott sin exceso retórico.", unica.Autocritica);
+        Assert.Equal(68, unica.CreadoEn!.Dia);
+
+        // 3. Reintentar continuar una obra ya terminada se rechaza.
+        var p3 = motor.ForzarPulso(obs, ahoraMs: 3_000).Pulso!;
+        var resNoCont = motor.AplicarRespuesta(p3, new Respuesta
+        {
+            BasadaEn = p3.Id,
+            Epoca = p3.Epoca,
+            Pensamiento = "Intento editar obra terminada.",
+            Obra = new ObraPropuesta
+            {
+                ObraId = "elliott-0001",
+                Formato = "apunte",
+                Estado = EstadosObra.Terminada,
+                Decision = unica.Decision,
+                Texto = "El mar otra vez.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Rechazada, resNoCont.Estado);
+        Assert.Contains(resNoCont.Motivos!, m => m.Codigo == "obra_no_continuable");
+
+        // 4. Título duplicado en obra nueva se rechaza (obra_duplicada).
+        var resDup = motor.AplicarRespuesta(p3, new Respuesta
+        {
+            BasadaEn = p3.Id,
+            Epoca = p3.Epoca,
+            Pensamiento = "Otro texto con el mismo título.",
+            Obra = new ObraPropuesta
+            {
+                Formato = "poema",
+                Estado = EstadosObra.Terminada,
+                Decision = new DecisionObra
+                {
+                    Titulo = "marea baja",
+                    Tema = "el mar",
+                    Composicion = "dos versos",
+                    Paleta = "sal",
+                    Nota = "otra toma",
+                },
+                Texto = "El mar calma la tarde.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Rechazada, resDup.Estado);
+        Assert.Contains(resDup.Motivos!, m => m.Codigo == "obra_duplicada");
+
+        // 5. Segunda obra nueva del día 68 entra; la tercera se rechaza por cupo_obras_dia (máx 2/día).
+        var res2Nueva = motor.AplicarRespuesta(p3, new Respuesta
+        {
+            BasadaEn = p3.Id,
+            Epoca = p3.Epoca,
+            Pensamiento = "Segunda obra del día.",
+            Obra = new ObraPropuesta
+            {
+                Formato = "poema",
+                Estado = EstadosObra.Terminada,
+                Decision = new DecisionObra
+                {
+                    Titulo = "Viento del sur",
+                    Tema = "el mar tranquilo",
+                    Composicion = "terceto",
+                    Paleta = "ámbar",
+                    Nota = "tarde en la orilla",
+                },
+                Texto = "Sobre el mar pasa el viento del sur.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Aceptada, res2Nueva.Estado);
+
+        var p4 = motor.ForzarPulso(obs, ahoraMs: 4_000).Pulso!;
+        var resCupo = motor.AplicarRespuesta(p4, new Respuesta
+        {
+            BasadaEn = p4.Id,
+            Epoca = p4.Epoca,
+            Pensamiento = "Tercera obra en el mismo día.",
+            Obra = new ObraPropuesta
+            {
+                Formato = "manuscrito",
+                Estado = EstadosObra.Terminada,
+                Decision = new DecisionObra
+                {
+                    Titulo = "Obra sobrante",
+                    Tema = "el mar",
+                    Composicion = "nota",
+                    Paleta = "sepia",
+                    Nota = "tarde",
+                },
+                Texto = "El mar vuelve al papel.",
+                Intentos = 1,
+            },
+        });
+        Assert.Equal(Resultado.Rechazada, resCupo.Estado);
+        Assert.Contains(resCupo.Motivos!, m => m.Codigo == "cupo_obras_dia");
+    }
 }

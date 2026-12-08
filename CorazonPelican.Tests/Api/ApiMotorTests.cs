@@ -8,6 +8,13 @@ using System.Text.Json.Nodes;
 using CorazonPelican.Core.Api;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Dialogo;
+using CorazonPelican.Core.Intencion;
+using CorazonPelican.Core.Memoria;
+using CorazonPelican.Core.Perfil;
+using CorazonPelican.Core.Sensorio;
+using CorazonPelican.Core.Sensorio.Prosa;
+using CorazonPelican.Core.Tiempo;
 using CorazonPelican.Tests.Contrato;
 
 namespace CorazonPelican.Tests.Api;
@@ -448,6 +455,173 @@ public class ApiMotorTests
         Assert.Single(eventos.Eventos);
         Assert.Equal(ev2.Id, eventos.Eventos[0].Id);
         Assert.Equal("obra_creada", eventos.Eventos[0].Tipo);
+    }
+
+    [Fact]
+    public async Task Get_estado_resumen_y_memoria_enriquecida_devuelven_telemetria_completa_de_cp614()
+    {
+        var perfil = global::Newtonsoft.Json.JsonConvert.DeserializeObject<PerfilPersonaje>(
+            File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.json")))!;
+        var plantillas = PlantillasProsa.DesdeJson(
+            File.ReadAllText(Repo.Ruta("CorazonPelican", "assets", "personajes", "leah.plantillas.json")));
+        var partida = new EstadoPartida();
+        var estado = partida.ObtenerOIniciar(perfil.Id);
+        estado.Escultura = new PiezaTallada
+        {
+            Id = "talla-01",
+            Motivo = "ola",
+            Etapa = 1,
+            UltimoDia = 4,
+        };
+        estado.EsculturasTerminadas = new List<PiezaTallada>
+        {
+            new() { Id = "talla-00", Motivo = "hoja", Etapa = 2, UltimoDia = 2 },
+        };
+        estado.Portafolio.Add(new ObraPortafolio
+        {
+            ObraId = "leah-0001",
+            Formato = "boceto",
+            Estado = EstadosObra.Terminada,
+            Decision = new DecisionObra { Titulo = "Orilla", Tema = "Agua", Composicion = "Horizonte", Paleta = "Cobalto", Nota = "Luz" },
+            Precio = 150,
+            CreadoEn = new TiempoJuego { Dia = 3, Hora = 900 },
+        });
+        estado.Portafolio.Add(new ObraPortafolio
+        {
+            ObraId = "leah-0002",
+            Formato = "cuadro_pequeno",
+            Estado = EstadosObra.EnCurso,
+            Decision = new DecisionObra { Titulo = "Sauce", Tema = "Ramas", Composicion = "Vertical", Paleta = "Ocre", Nota = "Estudio" },
+            Precio = 300,
+            CreadoEn = new TiempoJuego { Dia = 5, Hora = 930 },
+        });
+        estado.Compromisos.Add(new CompromisoEstado
+        {
+            Id = "comp-1",
+            Tipo = "encargo",
+            Destinatario = "farmer:1",
+            Objeto = "Boceto del muelle",
+            PlazoVigente = new TiempoJuego { Dia = 6, Hora = 1800 },
+            Estado = "pendiente",
+            Prorroga = new PeticionProrrogaEstado
+            {
+                Id = "prorr-1",
+                CompromisoId = "comp-1",
+                Destinatario = "farmer:1",
+                Objeto = "Boceto del muelle",
+                Estado = "aceptada",
+                PlazoOriginal = new TiempoJuego { Dia = 5, Hora = 1800 },
+                PlazoPropuesto = new TiempoJuego { Dia = 6, Hora = 1800 },
+            },
+        });
+        estado.Relaciones["farmer:1"] = new RelacionEstado
+        {
+            Impresion = "Atento y respetuoso.",
+            UltimaVez = new TiempoJuego { Dia = 5, Hora = 1000 },
+            UltimoRegalo = "Vino",
+            UltimoGusto = "encantado",
+        };
+
+        var api = new ApiMotor("0.1.0");
+        var epoca = ApiMotor.GenerarEpoca();
+        api.IniciarEpoca(epoca, new[] { perfil.Id });
+
+        var motorHabitante = new MotorHabitante(
+            perfil,
+            plantillas,
+            estado,
+            ModoReloj.Vanilla,
+            publicarPulso: p => api.EmitirPulso(p))
+        {
+            Epoca = epoca,
+            EnNightHold = true,
+            EsFestivalHoy = false,
+        };
+
+        CoordinadorApiAnfitrion.Conectar(
+            api,
+            p => p == perfil.Id ? motorHabitante : null,
+            p => p == perfil.Id ? estado : null,
+            enHiloPrincipal: false);
+        var obs = new Observacion(
+            5,
+            1030,
+            "Forest",
+            30,
+            25,
+            0.9,
+            "soleado",
+            new[]
+            {
+                new EntidadObservada(
+                    "farmer:1",
+                    CategoriaEntidad.Granjero,
+                    "Carlos",
+                    "Forest",
+                    31,
+                    25,
+                    new[] { "persona" },
+                    Corazones: 7),
+            });
+        motorHabitante.ProcesarPaso(
+            obs,
+            new HorarioDia("spring_5", new[] { new EntradaHorario(900, "Forest", 30, 25) }),
+            ahoraMs: 1_000,
+            minutosJuego: 10);
+        api.RegistrarEvento("obra_creada", perfil.Id, "Inició estudio junto al río");
+
+        var puerto = ObtenerPuertoLibre();
+        using var servidor = new ServidorApiMotor(api, puerto);
+        servidor.Iniciar();
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{puerto}/api/v1/") };
+
+        var memoria = JsonSerializer.Deserialize<InstantaneaMemoria>(await http.GetStringAsync("memoria/leah"))!;
+        Assert.NotNull(memoria.Talla);
+        Assert.Equal("ola", memoria.Talla!.Motivo);
+        Assert.Equal("desbaste", memoria.Talla.Etapa);
+        Assert.Equal(1, memoria.Talla.TerminadasTotal);
+        Assert.Contains("ola", memoria.Talla.Opciones);
+        Assert.NotNull(memoria.ResumenPortafolio);
+        Assert.Equal(2, memoria.ResumenPortafolio!.Total);
+        Assert.Equal(1, memoria.ResumenPortafolio.PorEstado["terminada"]);
+        Assert.Equal(1, memoria.ResumenPortafolio.PorEstado["en_curso"]);
+        var comp = Assert.Single(memoria.Compromisos);
+        Assert.Equal("pendiente", comp.Estado);
+        Assert.Equal("aceptada", comp.ProrrogaEstado);
+        Assert.Equal(6, comp.PlazoPropuesto?.Dia);
+        Assert.True(memoria.Relaciones.TryGetValue("farmer:1", out var rel));
+        Assert.Equal(7, rel!.Corazones);
+        Assert.Equal("alguien de confianza", rel.Etiqueta);
+        Assert.Equal("Vino", rel.UltimoRegalo);
+        Assert.Equal("encantado", rel.UltimoGusto);
+
+        var estadoApi = JsonSerializer.Deserialize<EscenaActual>(await http.GetStringAsync("estado/leah"))!;
+        Assert.True(estadoApi.ObservacionDisponible);
+        Assert.NotNull(estadoApi.Fecha);
+        Assert.Equal("primavera", estadoApi.Fecha!.Estacion);
+        Assert.Equal(5, estadoApi.Fecha.DiaEstacion);
+        Assert.Equal("10:30", estadoApi.Fecha.HoraTexto);
+        Assert.NotNull(estadoApi.Cuerpo);
+        Assert.NotNull(estadoApi.Rutina);
+        Assert.NotNull(estadoApi.Presupuesto);
+        Assert.NotNull(estadoApi.Apertura);
+        Assert.NotEmpty(estadoApi.Apertura!);
+
+        var estadoDesconocido = await http.GetAsync("estado/nadie");
+        Assert.Equal(HttpStatusCode.NotFound, estadoDesconocido.StatusCode);
+
+        var resumen = JsonSerializer.Deserialize<ResumenMotorApi>(await http.GetStringAsync("resumen"))!;
+        Assert.True(resumen.MundoCargado);
+        Assert.Equal(epoca, resumen.Epoca);
+        Assert.True(resumen.NightHold);
+        Assert.NotNull(resumen.Fecha);
+        var resLeah = Assert.Single(resumen.Personajes);
+        Assert.Equal("leah", resLeah.Personaje);
+        Assert.Equal(2, resLeah.ObrasTotal);
+        Assert.Equal(1, resLeah.ObrasTerminadas);
+        Assert.Contains("ola", resLeah.TallaResumen ?? string.Empty);
+        Assert.Equal(1, resLeah.CompromisosActivos);
+        Assert.Contains(resumen.UltimosEventos, e => e.Tipo == "obra_creada");
     }
 
     [Theory]

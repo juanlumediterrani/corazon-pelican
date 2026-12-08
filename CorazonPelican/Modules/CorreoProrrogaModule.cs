@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CorazonPelican.Adaptador;
 using CorazonPelican.Core.Contrato;
 using CorazonPelican.Core.Dialogo;
 using CorazonPelican.Core.Memoria;
@@ -444,7 +445,7 @@ namespace CorazonPelican.Modules
         private static TiempoJuego TiempoJuegoActual()
             => new()
             {
-                Dia = Math.Max(1, Game1.Date?.TotalDays ?? 1),
+                Dia = CalendarioJuego.DiaJuegoActual(),
                 Hora = Math.Clamp(Game1.timeOfDay, HoraJuego.InicioDia, HoraJuego.FinDia),
             };
 

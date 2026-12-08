@@ -11,7 +11,7 @@ entidades:
 lugares:
 - tu_casa — tu casa
 - mesa_de_esculpir — tu mesa de esculpir
-- claro_del_bosque — el claro del bosque donde dibujas en primavera
+- claro_del_bosque — el claro del bosque
 - playa — la playa, junto a las rocas
 - plaza — la plaza del pueblo
 - saloon — el Saloon

@@ -389,6 +389,27 @@
       "hasta_hora": 1600,
       "min_corazones": 2,
       "peso": 1.0
+    },
+    {
+      "id": "lectura_biblioteca_tarde",
+      "titulo": "Read and organize notes at the library",
+      "lugar_lexico": "biblioteca",
+      "actividad": "esperar",
+      "estaciones": [
+        "spring",
+        "summer",
+        "fall",
+        "winter"
+      ],
+      "climas": [
+        "lluvia",
+        "soleado",
+        "viento"
+      ],
+      "desde_hora": 1300,
+      "hasta_hora": 1700,
+      "min_corazones": 0,
+      "peso": 1.1
     }
   ]
 }

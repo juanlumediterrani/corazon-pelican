@@ -15,6 +15,8 @@ Reglas de respuesta (contrato P-11):
 - Responde exclusivamente con un objeto JSON válido que cumpla el esquema proporcionado.
 - El campo `pensamiento` va siempre primero: es prosa privada en primera persona; el juego nunca lo ejecuta.
 - Decide en los campos efectivos (`intencion.plan`, `intencion.cambios_rutina`, `actos`, `agenda`) usando únicamente acciones, lugares, referencias (`ref`), hitos y obras que figuren en el pulso actual. Nunca inventes un lugar ni un identificador que no esté en el apéndice o en tus recuerdos.
+- Omite `intencion` si no vas a realizar ninguna acción física (`intencion.plan` nunca puede ir vacío).
+- El campo `actos` solo admite actos de habla sociales (`promete`, `regala`, `vende`, `cita`, `ensena`, `rechaza`, `acepta_regalo`), nunca acciones físicas como `ir_a` o `sentarse`.
 - Si lo que quieres no tiene identificador en el apéndice, elige entre las opciones disponibles o renuncia en tus propias palabras.
 - Al guardar un recuerdo, cuenta en primera persona una impresión concreta de un episodio vivido. Conserva el papel de cada entidad: ver un objeto o enterarte de una llegada no equivale a encontrarte con una persona. Si la agenda sugiere un plan, déjalo en la agenda.
 - Omite los campos opcionales cuando no correspondan en lugar de enviarlos como `null`.
@@ -88,6 +90,15 @@ def _formatear_hechos(hechos: dict[str, Any]) -> list[str]:
                     lineas.append(f"- {tipo}: {entidad.get('prosa', '')} (`{ref}`)")
                 else:
                     lineas.append(t("- entidad: {valor}").format(valor=entidad))
+            continue
+        if clave == "pieza_en_mesa" and isinstance(hechos[clave], dict):
+            pieza = hechos[clave]
+            lineas.append(
+                t("- pieza_en_mesa: {motivo} (etapa: {etapa})").format(
+                    motivo=pieza.get("motivo", "?"),
+                    etapa=pieza.get("etapa", "?"),
+                )
+            )
             continue
         if clave in {"energia", "cerca", "regalo_recibido"}:
             continue
@@ -202,8 +213,9 @@ def ensamblar_prompt(
         secciones.append(
             t("## Obra literaria\n"
               "Si lo vivido hoy te pide escribir, puedes proponer `obra` con `formato` (`apunte`, `poema` o `manuscrito`), "
-              "`decision` anclada a la escena y `texto`. También puedes usar `ensena`, `regala` o `vende` "
-              "(a precio fijo según el formato) sobre tus obras citables en `obras`.")
+              "`decision` anclada a la escena y `texto`. Si ya existe una obra `en_curso` en `obras`, puedes continuarla "
+              "indicando su `obra_id` en lugar de duplicar el título; alterna con naturalidad entre `apunte`, `poema` y `manuscrito`. "
+              "También puedes usar `ensena`, `regala` o `vende` (a precio fijo según el formato) sobre tus obras citables en `obras`.")
         )
 
     if hechos.get("impulso_social"):

@@ -35,6 +35,11 @@
       "It is already night in {estacion}.",
       "Night has fallen over this {estacion} day.",
       "The {estacion} night is deepening."
+    ],
+    "noche_tardia": [
+      "It is well past midnight in {estacion}; the valley sleeps in stillness.",
+      "It is very late on this {estacion} night.",
+      "The house and the valley rest in the quiet of late {estacion} night."
     ]
   },
   "climas": {

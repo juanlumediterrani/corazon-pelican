@@ -8,7 +8,7 @@
     "pensamiento": { "$ref": "comun.schema.json#/$defs/prosa" },
     "epoca": { "$ref": "comun.schema.json#/$defs/epoca" },
     "basada_en": { "type": "integer", "minimum": 1 },
-    "talla": { "description": "Elección opcional para la próxima sesión física de hoy en la mesa.", "enum": ["ola", "hoja", "arco", "pausar"] },
+    "talla": { "description": "Elección opcional para la próxima sesión física de hoy en la mesa o archivar una escultura terminada.", "enum": ["ola", "hoja", "arco", "pausar", "archivar"] },
     "intencion": {
       "type": "object",
       "properties": {
@@ -163,9 +163,11 @@
       "description": "Decisión de una obra nueva para el taller (GSS §6.1) o entrega en texto (CP-410).",
       "type": "object",
       "properties": {
+        "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" },
         "formato": { "$ref": "comun.schema.json#/$defs/formatoObra" },
         "decision": { "$ref": "comun.schema.json#/$defs/decisionObra" },
         "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
+        "autocritica": { "$ref": "comun.schema.json#/$defs/prosa" },
         "estado": { "enum": ["en_curso", "terminada", "descartada"] },
         "intentos": { "type": "integer", "minimum": 0, "maximum": 2 }
       },

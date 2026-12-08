@@ -17,6 +17,15 @@ namespace CorazonPelican.Core.Sensorio
         public static readonly EstadoAtencion Estrecha = new(0.6, 1.0);
 
         public double Factor => Math.Max(0, this.Apertura) * (0.5 + (0.5 * Math.Clamp(this.Energia, 0, 1)));
+
+        /// <summary>Curva circadiana determinista según la hora del juego (CP-112).</summary>
+        public static double EnergiaPorHora(int hora) => hora switch
+        {
+            < 1600 => 1.0,
+            < 2100 => 0.6,
+            < 2400 => 0.25,
+            _ => 0.15,
+        };
     }
 
     /// <summary>

@@ -134,7 +134,8 @@ def test_elliott_genera_poema_pasa_autocritica_en_segundo_intento_y_entra_en_por
     assert enviada["obra"]["estado"] == "terminada"
     assert enviada["obra"]["intentos"] == 2
     assert "el mar" in enviada["obra"]["texto"]
-    assert enviada["obra"]["decision"]["nota"] == "sobrio y fiel a la escena de la cabaña"
+    assert enviada["obra"]["decision"]["nota"] == _decision_base()["nota"]
+    assert enviada["obra"]["autocritica"] == "sobrio y fiel a la escena de la cabaña"
 
 
 def test_tras_dos_intentos_rechazados_la_obra_queda_descartada_sin_bucle(tmp_path) -> None:
@@ -235,3 +236,49 @@ def test_ciclo_mente_resuelve_voz_de_elliott_y_leah_en_misma_sesion(tmp_path) ->
         "poema",
         "manuscrito",
     }
+
+
+def test_idioma_interior_ingles_en_obra_texto_e_intentos_cero_CP414(tmp_path) -> None:
+    pulso = {
+        **_pulso_elliott(pulso_id=21, epoca="ep-elliott-en"),
+        "idioma_interior": "en",
+        "idioma": "es",
+        "escena": "You are at your desk by the window looking at the calm sea.",
+    }
+    motor = MotorSimulado(epoca="ep-elliott-en")
+    motor.pulsos = [pulso]
+    cliente = ClienteMotor(transport=httpx.MockTransport(motor.handler))
+
+    # Simula un modelo que emite explícitamente "intentos": 0: debe entrar en redacción y autocrítica igualmente.
+    modelo = FakeLLM(
+        [
+            {
+                "pensamiento": "The sea wind calls for a brief note.",
+                "epoca": "ep-elliott-en",
+                "basada_en": 21,
+                "obra": {
+                    "formato": "apunte",
+                    "intentos": 0,
+                    "decision": _decision_base(),
+                },
+            },
+            {"texto": "Sea salt rests along the window ledge."},
+            {"aceptada": True, "nota": "Calm and grounded in the cabin scene."},
+        ]
+    )
+
+    voz_en = cargar_voz(RAIZ / "CorazonPelican" / "assets" / "personajes" / "elliott.en.voz.md")
+    ciclo = CicloMente(cliente, modelo, voz_en, almacen_cursor=AlmacenCursor(tmp_path / "cursor.json"))
+
+    resultados = ciclo.ejecutar_paso()
+
+    assert len(resultados) == 1
+    assert resultados[0].estado == "aceptada"
+    assert resultados[0].intentos_modelo == 3
+    assert "Write `pensamiento`" in modelo.llamadas[1].prompt.sistema
+    assert "Write `pensamiento`" in modelo.llamadas[2].prompt.sistema
+    enviada = motor.respuestas_recibidas[0]
+    assert enviada["obra"]["estado"] == "terminada"
+    assert enviada["obra"]["intentos"] == 1
+    assert enviada["obra"]["decision"]["nota"] == _decision_base()["nota"]
+    assert enviada["obra"]["autocritica"] == "Calm and grounded in the cabin scene."
