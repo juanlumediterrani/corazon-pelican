@@ -23,7 +23,8 @@ namespace CorazonPelican.Core.Dialogo
         IReadOnlyList<ObjetoInventarioJugador> Inventario,
         IReadOnlyList<PropuestaEncargo> EncargosDisponibles,
         IReadOnlyList<Lugar>? LugaresCita = null,
-        int MaxOpciones = 3);
+        int MaxOpciones = 3,
+        bool HayObraQueEnsenar = false);
 
     /// <summary>Opción ofrecida al jugador con identificador estable para humanos y agentes (Voyager).</summary>
     public sealed record OpcionJugador(
@@ -43,6 +44,11 @@ namespace CorazonPelican.Core.Dialogo
         public const int LongitudMaximaTextoLibre = 160;
         public const string IdDecirOtraCosa = "decir_otra_cosa";
         public const string TextoDecirOtraCosa = "Decir otra cosa…";
+        public const string IdPedirVerObra = "obra:ensenar";
+        public const string CategoriaObra = "obra";
+
+        /// <summary>Etiqueta localizada de la petición «¿Me enseñas en qué trabajas?» (CP-417).</summary>
+        public static string EtiquetaPedirVerObra() => TextosMotor.T("¿Me enseñas en qué trabajas?");
 
         public static IReadOnlyList<OpcionJugador> Generar(ContextoOpcionesJugador contexto)
         {
@@ -83,7 +89,16 @@ namespace CorazonPelican.Core.Dialogo
                 }
             }
 
-            // 2. Encargos solo si la apertura vigente del personaje lo permite.
+            // 2. Pedir ver su obra solo si la apertura deja enseñar y hay algo en el portafolio (CP-417).
+            if (apertura.Ensenar && contexto.HayObraQueEnsenar)
+            {
+                candidatas.Add(new OpcionJugador(
+                    Id: IdPedirVerObra,
+                    Etiqueta: EtiquetaPedirVerObra(),
+                    Categoria: CategoriaObra));
+            }
+
+            // 3. Encargos solo si la apertura vigente del personaje lo permite.
             if (apertura.Encargos && contexto.EncargosDisponibles is { Count: > 0 })
             {
                 foreach (var encargo in contexto.EncargosDisponibles
@@ -98,7 +113,7 @@ namespace CorazonPelican.Core.Dialogo
                 }
             }
 
-            // 3. Lugares para citas desde el léxico del perfil (o lista explícita), sin áreas pendientes.
+            // 4. Lugares para citas desde el léxico del perfil (o lista explícita), sin áreas pendientes.
             var lugaresFuente = contexto.LugaresCita ?? contexto.Perfil.Lexico.Lugares;
             if (lugaresFuente is { Count: > 0 })
             {
@@ -121,7 +136,7 @@ namespace CorazonPelican.Core.Dialogo
             var seleccionadas = new List<OpcionJugador>(tope + 1);
             var vistas = new HashSet<string>(StringComparer.Ordinal);
 
-            foreach (var categoria in new[] { "regalar", "encargo", "cita" })
+            foreach (var categoria in new[] { "regalar", CategoriaObra, "encargo", "cita" })
             {
                 if (seleccionadas.Count >= tope)
                 {

@@ -194,6 +194,12 @@ namespace CorazonPelican.Core.Atencion
         /// <summary>Se emite al enseñar, regalar o vender una obra literaria del portafolio (acto, obra, destinatarioRef).</summary>
         public event Action<string, ObraPortafolio, string?>? ObraTextoEntregada;
 
+        /// <summary>
+        /// Se emite al enseñar, regalar o vender cualquier obra del portafolio, literaria o visual (acto, obra, destinatarioRef).
+        /// El host la traduce con <see cref="PlanificadorEntregaObra.Planificar"/> en lectura, sprite, carta o mueble (CP-417).
+        /// </summary>
+        public event Action<string, ObraPortafolio, string?>? ObraEntregada;
+
         /// <summary>Se emite cuando la escultura sobre la mesa cambia o se archiva despejando la mesa (CP-414).</summary>
         public event Action<PiezaTallada?>? EsculturaActualizada;
 
@@ -1384,10 +1390,14 @@ namespace CorazonPelican.Core.Atencion
                     this.telemetria?.RegistrarActo(this.Perfil.Id, acto, obsVigente.Dia, obsVigente.Hora, aceptado: true);
                     if (acto.Tipo is TiposActo.Ensena or TiposActo.Regala or TiposActo.Vende
                         && !string.IsNullOrWhiteSpace(acto.ObraId)
-                        && ValidadorActos.BuscarObra(this.Estado, acto.ObraId) is { } obraAfectada
-                        && GestorPortafolio.EsFormatoTexto(obraAfectada.Formato))
+                        && ValidadorActos.BuscarObra(this.Estado, acto.ObraId) is { } obraAfectada)
                     {
-                        this.ObraTextoEntregada?.Invoke(acto.Tipo, obraAfectada, acto.Para ?? pulso.Interlocutor?.Ref);
+                        var destinatarioObra = acto.Para ?? pulso.Interlocutor?.Ref;
+                        this.ObraEntregada?.Invoke(acto.Tipo, obraAfectada, destinatarioObra);
+                        if (GestorPortafolio.EsFormatoTexto(obraAfectada.Formato))
+                        {
+                            this.ObraTextoEntregada?.Invoke(acto.Tipo, obraAfectada, destinatarioObra);
+                        }
                     }
                 }
             }
@@ -1722,7 +1732,39 @@ namespace CorazonPelican.Core.Atencion
                 inventario,
                 encargosDisponibles,
                 lugaresCita,
-                maxOpciones));
+                maxOpciones,
+                HayObraQueEnsenar: this.HayObraQueEnsenar()));
+
+        /// <summary>Indica si el portafolio tiene alguna obra que el personaje podría enseñar ahora (CP-417).</summary>
+        public bool HayObraQueEnsenar()
+            => this.Estado.Portafolio.Any(o => o is not null
+                && !string.IsNullOrWhiteSpace(o.ObraId)
+                && EstadosObra.EsEnsenable(o.Estado));
+
+        /// <summary>
+        /// El jugador pide «¿Me enseñas en qué trabajas?»: emite un pulso de interlocución con esa petición tal cual,
+        /// para que la mente decida si responde con el acto <c>ensena</c> (CP-417). Devuelve <c>null</c> si nada que enseñar.
+        /// </summary>
+        public Pulso? PedirVerObra(
+            Observacion observacion,
+            string interlocutorRef,
+            long ahoraMs,
+            HorarioDia? horario = null,
+            AgendaDia? agendaDia = null)
+        {
+            if (!this.HayObraQueEnsenar())
+            {
+                return null;
+            }
+
+            return this.EnviarTextoLibreJugador(
+                observacion,
+                interlocutorRef,
+                GeneradorOpcionesJugador.EtiquetaPedirVerObra(),
+                ahoraMs,
+                horario,
+                agendaDia);
+        }
 
         /// <summary>
         /// Envía el texto libre o la etiqueta de opción elegida por el jugador hacia la mente tal cual,

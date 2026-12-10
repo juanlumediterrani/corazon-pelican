@@ -107,5 +107,9 @@
   "Has trabajado en «{0}».": "You worked on “{0}”.",
   "Has revisado «{0}»: {1}.": "You revised “{0}”: {1}.",
   "Has dado por resuelta la composición de «{0}»; falta pintarla.": "You settled the composition of “{0}”; it only needs painting now.",
-  "Has completado el borrador de «{0}» y lo dejas reposar unos días.": "You finished the draft of “{0}” and are letting it rest for a few days."
+  "Has completado el borrador de «{0}» y lo dejas reposar unos días.": "You finished the draft of “{0}” and are letting it rest for a few days.",
+  "(borrador)": "(draft)",
+  "Te dejo «{0}». Cuídalo.": "I'm leaving you “{0}”. Take care of it.",
+  "Te dejo «{0}». Cuídalo.^^   — {1}": "I'm leaving you “{0}”. Take care of it.^^   — {1}",
+  "¿Me enseñas en qué trabajas?": "Will you show me what you're working on?"
 }

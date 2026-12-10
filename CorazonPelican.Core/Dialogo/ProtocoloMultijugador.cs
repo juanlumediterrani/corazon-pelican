@@ -26,6 +26,9 @@ namespace CorazonPelican.Core.Dialogo
         public const string MsgProrrogaResponderCarta = "CorazonPelican.Prorroga.ResponderCarta";
         public const string MsgProrrogaInvalidarMail = "CorazonPelican.Prorroga.InvalidarMail";
 
+        /// <summary>Anfitrión → granjero destinatario: abre en su pantalla la lectura o el sprite de una obra enseñada (CP-417).</summary>
+        public const string MsgObraMostrar = "CorazonPelican.Obra.Mostrar";
+
         private static readonly JsonSerializerOptions JsonOpciones = new()
         {
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -233,6 +236,21 @@ namespace CorazonPelican.Core.Dialogo
         public int Dia { get; set; }
         public string? OpcionId { get; set; }
         public string? UltimoMensaje { get; set; }
+    }
+
+    /// <summary>
+    /// Carga de <see cref="ProtocoloMultijugador.MsgObraMostrar"/>: lo justo para que el granjero remoto vea la obra
+    /// sin leer el estado de la partida, que solo vive en el anfitrión (CP-417).
+    /// </summary>
+    public sealed class ObraMostrarRemota
+    {
+        /// <summary>«lectura» (obra literaria) o «sprite» (obra visual).</summary>
+        public string Tipo { get; set; } = string.Empty;
+        public string NpcName { get; set; } = string.Empty;
+        public string ObraId { get; set; } = string.Empty;
+        public string Titulo { get; set; } = string.Empty;
+        public string? Lectura { get; set; }
+        public string? PngBase64 { get; set; }
     }
 
     public sealed class DialogoIniciativaRemota

@@ -950,7 +950,8 @@ namespace CorazonPelican.Modules
         public IReadOnlyList<OpcionJugador> ConstruirOpcionesParaJugadorEnVivo(
             MotorHabitante motor,
             Farmer who,
-            IReadOnlyList<PropuestaEncargo>? encargosDisponibles = null)
+            IReadOnlyList<PropuestaEncargo>? encargosDisponibles = null,
+            int maxOpciones = 3)
         {
             var corazones = who.getFriendshipHeartLevelForNPC(motor.Perfil.Npc);
             var inventario = new List<ObjetoInventarioJugador>();
@@ -971,7 +972,32 @@ namespace CorazonPelican.Modules
             return motor.ConstruirOpcionesJugador(
                 corazones,
                 inventario,
-                encargosDisponibles ?? Array.Empty<PropuestaEncargo>());
+                encargosDisponibles ?? Array.Empty<PropuestaEncargo>(),
+                maxOpciones: maxOpciones);
+        }
+
+        /// <summary>
+        /// El jugador eligió «¿Me enseñas en qué trabajas?»: consume la pregunta preparada y emite un pulso de
+        /// interlocución con esa petición para que la mente decida si responde con <c>ensena</c> (CP-417).
+        /// </summary>
+        private bool PedirVerObraDesdeOpcion(NPC npc, MotorHabitante motor, Farmer who, int diaActual)
+        {
+            if (this.context is null || !Context.IsMainPlayer || !this.TryResolverPersonajeGobernado(npc.Name, out var personajeId))
+            {
+                return false;
+            }
+
+            var etiqueta = GeneradorOpcionesJugador.EtiquetaPedirVerObra();
+            this.RegistrarConsumoLocalYRemoto(npc, motor, who, diaActual, GeneradorOpcionesJugador.IdPedirVerObra, etiqueta);
+            var observacion = this.ObtenerObservacionParaNpc(personajeId, motor, npc);
+            var farmerRef = ProtocoloMultijugador.ConstruirReferenciaGranjero(who.UniqueMultiplayerID);
+            var pulso = motor.PedirVerObra(observacion, farmerRef, this.context.RelojMs?.Invoke() ?? 0);
+            this.context.Monitor.Log(
+                pulso is null
+                    ? $"[Dialogo:{personajeId}] {who.Name} pidió ver la obra de {npc.Name}, pero no hay nada que enseñar."
+                    : $"[Dialogo:{personajeId}] {who.Name} pidió ver la obra de {npc.Name} → pulso {pulso.Id}.",
+                LogLevel.Info);
+            return pulso is not null;
         }
 
         /// <summary>Abre el menú nativo de texto libre para «Decir otra cosa…» y envía la frase tal cual al motor (CP-504).</summary>
@@ -1239,6 +1265,26 @@ namespace CorazonPelican.Modules
                     }
                 }
 
+                // CP-417: «¿Me enseñas en qué trabajas?» si la apertura deja enseñar y hay obra en el portafolio.
+                if (Context.IsMainPlayer
+                    && who.IsLocalPlayer
+                    && motor is not null
+                    && opcionesEfectivas.Count < GeneradorOpcionesJugador.MaxOpcionesConcretas
+                    && !opcionesEfectivas.Any(o => string.Equals(o.Id, GeneradorOpcionesJugador.IdPedirVerObra, StringComparison.Ordinal)))
+                {
+                    var opcionObra = this.ConstruirOpcionesParaJugadorEnVivo(motor, who, maxOpciones: GeneradorOpcionesJugador.MaxOpcionesConcretas)
+                        .FirstOrDefault(o => string.Equals(o.Id, GeneradorOpcionesJugador.IdPedirVerObra, StringComparison.Ordinal));
+                    if (opcionObra is not null)
+                    {
+                        opcionesEfectivas.Add(new OpcionDialogoPreparado
+                        {
+                            Id = opcionObra.Id,
+                            Texto = opcionObra.Etiqueta,
+                            Respuesta = string.Empty,
+                        });
+                    }
+                }
+
                 var respuestas = opcionesEfectivas
                     .Select(o => new Response(o.Id, o.Texto))
                     .ToArray();
@@ -1262,6 +1308,13 @@ namespace CorazonPelican.Modules
                             {
                                 return;
                             }
+                        }
+
+                        if (string.Equals(answerKey, GeneradorOpcionesJugador.IdPedirVerObra, StringComparison.Ordinal)
+                            && motor is not null
+                            && this.PedirVerObraDesdeOpcion(npc, motor, picker, diaActual))
+                        {
+                            return;
                         }
 
                         var elegida = opcionesEfectivas.FirstOrDefault(o =>
