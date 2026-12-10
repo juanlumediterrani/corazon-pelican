@@ -68,7 +68,7 @@ Un codificador de texto (CLIP o similar) es pesado y pide muchos datos. Siguiend
 
 **Enlace con el proceso por fases (ADR-0009):** en cada `trabajar`, los estudios de Leah pueden producir la rejilla gruesa `boceto` mediante la vía «rejilla directa» del taller, la del LLM. Al `cerrar`, el pintor la recibe como canal extra, con sus propios tokens a resolución reducida que se amplían con `nearest`, y la detalla. Así lo estudiado durante días condiciona de verdad el cuadro final.
 
-Prompt-to-ficha: una llamada a la mente con el esquema estrechado (como `estrechar_esquema`). Si la ficha falla, se usa una ficha por defecto derivada de las palabras de la decisión.
+Prompt-to-ficha: llamada aparte de la mente con esquema estricto, con un diccionario de palabras clave como respaldo (ver §10).
 
 ## 5. Datos (uso personal)
 
@@ -82,7 +82,7 @@ Las imágenes viven fuera del repositorio (`~/…/corazon-datos/`, en `.gitignor
 
 1. **Cuadros vanilla** (`TileSheets/furniture`): unas 40–60 piezas. Ficha revisada a mano. Son el conjunto de **estilo** y la referencia de evaluación.
 2. **Escenas del propio juego**: la mayor fuente de volumen.
-   - Capturas en una partida DEV aislada (`CorazonDev_*`) o renderizado de mapas con las herramientas `xnb` del repositorio: ubicaciones × estaciones × horas.
+   - Capturas en una partida DEV aislada (`CorazonDev_*`): ubicaciones × estaciones × horas (decisión en §10).
    - Recortes de proporción 3:4, 7:6 y 1:1, reducidos con `box` al tamaño nativo y cuantizados con `taller.asset`.
    - Etiquetado **automático** desde la ubicación (lago, playa, bosque, pueblo…), la estación y la hora.
    - Objetivo: 5.000–20.000 muestras.
@@ -152,10 +152,19 @@ La **línea base B** (difusión continua de Forja con la misma ficha) pasa por l
 5. ONNX, `GeneradorMinimodelo` y prueba en partida DEV 🎮.
 6. Informe en `docs/verifications/` y ADR de activación.
 
-## 10. Preguntas abiertas
+## 10. Decisiones (2026-12-10)
 
-> **Decidido (2026-12-10):** la paleta se queda en los 32 colores de `PALETA_VANILLA`. Las escenas que pierdan demasiado al cuantizar se descartan en el control de calidad (§5.1); no se amplía la paleta.
+- **Paleta:** se queda en los 32 colores de `PALETA_VANILLA`. Las escenas que pierdan demasiado al cuantizar se descartan en el control de calidad (§5.1); no se amplía la paleta.
+- **Origen de las escenas:** **captura en la partida DEV** (`CorazonDev_*`), con un comando que solo existe en la build de desarrollo:
+  - recorre lugares de exterior × estación × momento (unas 640 capturas);
+  - oculta granjero e interfaz;
+  - usa la captura de mapa completo del juego;
+  - etiqueta cada recorte con los parámetros de la captura.
 
+  Requiere 🎮 autorizado, una vez o cada vez que se regeneren los datos. La captura en vivo es la única que incluye árboles, agua, luz y clima, que es lo que define un paisaje. El renderizado offline de `Content/Maps` queda solo como complemento opcional para interiores y bodegones.
+- **Origen de la ficha visual:** **llamada aparte** dentro de `elaborar_obra_visual`, antes de generar:
+  - prompt corto con la decisión y las últimas instrucciones de estudio, y esquema estricto todo enumerado;
+  - cuenta contra el presupuesto `puede_llamar`, como la autocrítica;
+  - la ficha queda guardada con la obra para poder regenerar y auditar.
 
-- ¿Capturas en vivo de la partida DEV (más fieles, requieren 🎮) o renderizado offline de mapas (`.tmx` + tilesheets, sin juego vivo)?
-- ¿Ficha generada por la misma llamada de `cerrar` (más barato) o por una llamada aparte (más robusto)?
+  Respaldo si falla o no queda presupuesto: un **diccionario de palabras clave** español/inglés y, en último término, la estación y la hora del pulso. Así la ficha **no entra en el contrato motor ↔ mente** (ni `respuesta.schema.json` ni ADR-0005).
