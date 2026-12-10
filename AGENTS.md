@@ -19,7 +19,7 @@
    2. **ADRs `Aceptados` y contratos vigentes:** [`docs/adr/README.md`](docs/adr/README.md), [`docs/contrato-pelican4ever.md`](docs/contrato-pelican4ever.md), [`docs/decisiones.md`](docs/decisiones.md).
    3. **Diseño e información del juego:** [`design.md`](design.md) (GSS), [`architecture.md`](architecture.md) (ADS), [`docs/notas-juego.md`](docs/notas-juego.md), [`docs/rubrica-caracter.md`](docs/rubrica-caracter.md).
    4. **Backlog local** ([`backlog/README.md`](backlog/README.md)).
-4. **ADRs `Propuestos` o reservados:** actualmente están `Aceptados` `0001..0008`; cualquier decisión nueva toma **`0009+`** verificando reservas en [`docs/adr/README.md`](docs/adr/README.md).
+4. **ADRs `Propuestos` o reservados:** actualmente están `Aceptados` `0001..0008` y `Propuesto` `0009`; cualquier decisión nueva toma **`0010+`** verificando reservas en [`docs/adr/README.md`](docs/adr/README.md).
 5. **Ecosistema Nivel 2 (`MCP Pelican`):** para consultar contratos compartidos de `Pelican4Ever` (por ejemplo `host-api.md`) o `Stardew Voyager`, usa **`MCP Pelican`** (`../MCP Pelican`, `repo_id="corazon-pelican"`) sobre [`docs/contrato-pelican4ever.md`](docs/contrato-pelican4ever.md).
 
 ---

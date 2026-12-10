@@ -12,8 +12,9 @@ Este directorio contiene las decisiones de arquitectura vigentes del proyecto **
 | [0006](0006-cadencia-por-disparadores.md) | Los sucesos y la rutina determinan cuándo pensar | Aceptado | 2026-11-19 |
 | [0007](0007-escultura-por-etapas.md) | Escultura en la mesa con continuidad entre sesiones | Aceptado | 2026-12-01 |
 | [0008](0008-regalos-humor-e-impresion-relacional.md) | Regalos, humor e impresión relacional articulados con la mente y el cuerpo | Aceptado | 2026-12-02 |
+| [0009](0009-obra-como-proceso.md) | La obra es un proceso con fases, no un producto de un pulso | Propuesto | 2026-12-10 |
 
 ## Reservas y Numeración
 
-- Numeración libre actual: **`0009+`**.
+- Numeración libre actual: **`0010+`**.
 - Cualquier ADR nuevo o modificatorio debe declarar `* **Estado:**`, `* **Fecha:**` y `* **Ámbito:**` dentro de las primeras 20 líneas para ser indexado por **MCP Pelican**.

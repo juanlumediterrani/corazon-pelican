@@ -23,6 +23,7 @@ v1:     F0 ──► F1 Sensorio ──► F2 Pulsión+mente ──► F3 Cuerpo
                        ── CP-010/014 (conversación, texto libre) ──┘
 
 Escultura de mesa (ADR-0007): CP-411 en curso ──► CP-412 modelo por pasadas (dormida)
+Obra como proceso (ADR-0009 propuesto): CP-415 fases ──► CP-416 minimodelos visuales (absorbe CP-412 y vía 1 de CP-013)
 
 Fase 2 (en marcha · P-13):
         tras CP-508 ──► F4 Obras: CP-410 Elliott (texto) ✓ ──► CP-013/015/401–406 taller y cuadros (Leah · dormida)
@@ -108,6 +109,8 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-412](tareas/CP-412-escultura-modelo.md) | Ensayar un modelo propio de talla por pasadas | F4 | P3 | CP-411 | dormida |
 | [CP-413](tareas/CP-413-regalos-humor-impresion-relacion.md) | Articulación completa de regalos, humor e impresión relacional entre cuerpo, mente y partida | F5 | P1 | CP-210, CP-501, CP-503, CP-504, CP-612, CP-613 | hecha |
 | [CP-414](tareas/CP-414-ciclo-obras-literarias-y-rotacion-escultura-mesa.md) | Continuación y cupo de obras literarias, separación de autocrítica y rotación de escultura en mesa | F4 | P1 | CP-410, CP-411, CP-217 | hecha |
+| [CP-415](tareas/CP-415-obra-como-proceso-por-fases.md) | La obra como proceso · cuaderno, proyecto por fases, reposo y revisión para Elliott y Leah | F4 | P1 | CP-414, CP-411, CP-402 | pendiente |
+| [CP-416](tareas/CP-416-minimodelos-visuales-leah.md) | Minimodelos visuales para Leah · pintura y talla por pasadas sobre la interfaz de etapas | F4 | P2 | CP-415, CP-013, CP-412 | pendiente |
 | [CP-501](tareas/CP-501-actos-validador.md) | Actos de habla y validador «todos válidos o ninguno» | F5 | P1 | CP-107, CP-301 | hecha |
 | [CP-502](tareas/CP-502-compromisos.md) | Compromisos con plazo cuya saliencia sube hasta provocar una pulsión | F5 | P1 | CP-501, CP-201, CP-202 | hecha |
 | [CP-503](tareas/CP-503-dialogo-intercepcion.md) | DialogoModule · reflejo inmediato, respuesta pensada y caída a vanilla 🎮 | F5 | P1 | CP-010, CP-501, CP-304 | hecha |
