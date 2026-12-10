@@ -25,3 +25,8 @@ telemetry/
 !.agents/hooks.json
 !.agents/rules/
 !.agents/rules/**
+
+# Minimodelos (CP-416): pesos y datos de uso personal, nunca en el repositorio
+*.onnx
+*.pt
+*.safetensors

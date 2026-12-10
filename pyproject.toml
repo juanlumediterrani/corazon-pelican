@@ -7,6 +7,8 @@ dependencies = ["jsonschema>=4.17", "httpx>=0.24"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# Minimodelos de Leah (CP-416): inferencia ONNX; sin esto el taller usa la cadena local.
+minimodelos = ["onnxruntime>=1.18"]
 
 [tool.setuptools]
 packages = ["mente", "taller"]

@@ -11,7 +11,15 @@ from mente.idioma import idioma_actual, para_pulso, t
 from mente.ensamblador import PromptEnsamblado, construir_prefijo_sistema
 from mente.modelos import ErrorModeloError, ModeloMente, PresupuestoTokensAgotadoError
 from mente.obras_texto import MAX_INTENTOS_AUTOCRITICA, tiene_anclaje_en_escena
-from taller.generador import GeneradorImagen, ResultadoTaller, fabricar_obra_visual
+from taller.generador import GeneradorImagen, ResultadoTaller, fabricar_obra_visual, hay_minimodelo
+from taller.minimodelos.ficha import normalizar as normalizar_ficha
+from taller.minimodelos.traductor import (
+    ESQUEMA_FICHA,
+    contexto_pulso,
+    ficha_por_diccionario,
+    prompt_ficha,
+    texto_de_decision,
+)
 
 FORMATOS_VISUALES: frozenset[str] = frozenset({"boceto", "cuadro_pequeno", "cuadro_mediano"})
 
@@ -74,6 +82,53 @@ def _prompt_autocritica_visual(
         return PromptEnsamblado(sistema=construir_prefijo_sistema(voz, idioma_interior), usuario="\n".join(lineas))
 
 
+def obtener_ficha_visual(
+    pulso: dict[str, Any],
+    voz: str,
+    decision: dict[str, Any],
+    formato: str,
+    modelo: ModeloMente,
+    *,
+    instrucciones: Sequence[str] = (),
+    puede_llamar: Callable[[], bool] | None = None,
+    al_llamar_modelo: Callable[[PromptEnsamblado, dict[str, Any] | str], None] | None = None,
+) -> tuple[dict[str, Any], int]:
+    """Ficha visual cerrada de la obra (receta §10): llamada aparte con respaldo de diccionario.
+
+    Devuelve ``(ficha, llamadas_extra)``. Sin presupuesto, con error del modelo o JSON inválido,
+    se usa el diccionario de palabras clave y, en último término, estación y hora del pulso.
+    """
+    estacion, momento = contexto_pulso(pulso)
+    respaldo = ficha_por_diccionario(
+        " ".join([texto_de_decision(decision), *instrucciones]), estacion=estacion, momento=momento, formato=formato
+    )
+    if puede_llamar is not None and not puede_llamar():
+        return respaldo, 0
+
+    idioma_interior = pulso.get("idioma_interior") or idioma_actual()
+    with para_pulso(idioma_interior):
+        prompt = PromptEnsamblado(
+            sistema=construir_prefijo_sistema(voz, idioma_interior),
+            usuario=prompt_ficha(decision, list(instrucciones), idioma=idioma_interior, traducir=t),
+        )
+    try:
+        bruto = modelo.generar(prompt, ESQUEMA_FICHA)
+    except (PresupuestoTokensAgotadoError, ErrorModeloError):
+        return respaldo, 0
+    if al_llamar_modelo is not None:
+        al_llamar_modelo(prompt, bruto)
+    datos = _parsear_critica(bruto)
+    ficha = normalizar_ficha(datos) if datos else {}
+    # Una ficha sin ningún campo reconocible no sirve: manda el diccionario.
+    if not any(ficha.get(c) for c in ("tema", "elementos", "colores")):
+        return respaldo, 1
+    for campo in ("momento", "estacion"):
+        if not ficha.get(campo):
+            ficha[campo] = respaldo.get(campo)
+    ficha["formato"] = formato
+    return ficha, 1
+
+
 def elaborar_obra_visual(
     pulso: dict[str, Any],
     voz: str,
@@ -111,15 +166,33 @@ def elaborar_obra_visual(
     intentos_realizados = 0
     ultimo_resultado: ResultadoTaller | None = None
 
+    # Ficha visual para el minimodelo (receta §10). Solo vive en la mente y el taller: la
+    # ``decision`` que vuelve al motor no la lleva (``decisionObra`` es cerrado).
+    decision_taller = decision
+    ficha_visual: dict[str, Any] | None = None
+    if hay_minimodelo(generadores):
+        taller = (pulso.get("hechos") or {}).get("obra_en_taller") or {}
+        instrucciones = [str(i) for i in (taller.get("instrucciones_visuales") or []) if str(i).strip()]
+        ficha_visual, extra = obtener_ficha_visual(
+            pulso, voz, decision, formato, modelo,
+            instrucciones=instrucciones,
+            puede_llamar=puede_llamar,
+            al_llamar_modelo=al_llamar_modelo,
+        )
+        llamadas_extra += extra
+        decision_taller = {**decision, "ficha_visual": ficha_visual}
+
     for intento in range(1, limite + 1):
         resultado_taller = fabricar_obra_visual(
-            decision,
+            decision_taller,
             formato,
             generadores=generadores,
             semilla=intento,
             nombres_jugadores=nombres_jugadores,
         )
         ultimo_resultado = resultado_taller
+        if ficha_visual:
+            resultado_taller.metadatos["ficha_visual"] = ficha_visual
 
         if resultado_taller.como_boceto:
             return {
@@ -130,6 +203,7 @@ def elaborar_obra_visual(
                 },
                 "estado": "en_curso",
                 "intentos": intento,
+                **({"ficha_visual": ficha_visual} if ficha_visual else {}),
             }, resultado_taller, llamadas_extra
 
         if puede_llamar is not None and not puede_llamar():
@@ -157,6 +231,7 @@ def elaborar_obra_visual(
                 "decision": {**decision, "nota": nota},
                 "estado": "en_curso",
                 "intentos": intento,
+                **({"ficha_visual": ficha_visual} if ficha_visual else {}),
             }, resultado_taller, llamadas_extra
 
     return {
