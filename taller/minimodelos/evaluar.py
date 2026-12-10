@@ -24,14 +24,17 @@ from taller.paleta import PALETA_VANILLA
 
 from .comun import N_COLORES, dir_datos, tokens_a_rgba
 from .datos import manifiesto
+from .boceto import componer_boceto, moda_4x4
 from .datos.calidad import fraccion_aislados
 from .inferencia import MuestreadorOnnx
 
+# ``boceto``: None (sin boceto), "ficha" (``componer_boceto`` desde la ficha, lo que usa el
+# generador en el juego) u "oraculo" (moda 4×4 del propio cuadro vanilla: cota superior).
 CONFIGURACIONES = {
-    "t1.0_cfg2.0": {"temperatura": 1.0, "escala_cfg": 2.0},
-    "t1.0_cfg1.0": {"temperatura": 1.0, "escala_cfg": 1.0},
-    "t1.4_cfg1.5": {"temperatura": 1.4, "escala_cfg": 1.5},
-    "t2.0_cfg1.5": {"temperatura": 2.0, "escala_cfg": 1.5},
+    "sin_boceto": {"temperatura": 1.0, "escala_cfg": 2.0, "boceto": None},
+    "boceto_ficha": {"temperatura": 1.0, "escala_cfg": 1.5, "boceto": "ficha"},
+    "boceto_ficha_t1.4": {"temperatura": 1.4, "escala_cfg": 1.5, "boceto": "ficha"},
+    "boceto_oraculo": {"temperatura": 1.0, "escala_cfg": 1.5, "boceto": "oraculo"},
 }
 _NOMBRES = [c.nombre for c in PALETA_VANILLA]
 
@@ -71,19 +74,26 @@ def evaluar(onnx: Path, salida: Path, semillas: int = 4) -> dict:
     filas: dict[str, list[list[np.ndarray]]] = {}
     for nombre, cfg in CONFIGURACIONES.items():
         muestreador.meta["temperatura"] = cfg["temperatura"]
-        aislados, diversidad, adherencia, latencias, fuera = [], [], [], [], 0
+        aislados, diversidad, adherencia, latencias, fuera, iguales = [], [], [], [], 0, []
         filas[nombre] = []
         for m in referencia:
             ficha = {**m["ficha"], "formato": m["formato"]}
             generadas = []
             for s in range(semillas):
+                if cfg["boceto"] == "ficha":
+                    boceto = componer_boceto(ficha, m["formato"], s)
+                elif cfg["boceto"] == "oraculo":
+                    boceto = moda_4x4(vanilla[m["id"]])
+                else:
+                    boceto = None
                 t0 = time.perf_counter()
-                tok = muestreador.pintar(ficha, m["formato"], semilla=s, escala_cfg=cfg["escala_cfg"])
+                tok = muestreador.pintar(ficha, m["formato"], semilla=s, boceto=boceto, escala_cfg=cfg["escala_cfg"])
                 latencias.append((time.perf_counter() - t0) * 1000)
                 fuera += int((tok > N_COLORES).sum())
                 generadas.append(tok)
                 aislados.append(fraccion_aislados(tok))
                 adherencia.append(adherencia_color(tok, ficha.get("colores", [])))
+                iguales.append(float((tok == vanilla[m["id"]]).mean()))
             diversidad.append(hamming_medio(generadas))
             filas[nombre].append(generadas)
         informe["configuraciones"][nombre] = {
@@ -92,6 +102,7 @@ def evaluar(onnx: Path, salida: Path, semillas: int = 4) -> dict:
             "aislados": float(np.mean(aislados)),
             "diversidad_hamming": float(np.mean(diversidad)),
             "adherencia_color": float(np.nanmean(adherencia)),
+            "coincidencia_vanilla": float(np.mean(iguales)),
             "latencia_ms_media": float(np.mean(latencias)),
         }
     salida.mkdir(parents=True, exist_ok=True)

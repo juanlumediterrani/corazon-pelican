@@ -78,3 +78,32 @@
    - **Añadir vistas frontales:** dioramas compuestos desde los tilesheets (cielo + horizonte + sujetos de `springobjects` y `furniture`), CC0, o capturas de eventos y cinemáticas.
 3. **Tallista:** integrar en `TallaMesa` para motivos fuera del catálogo `ola`/`hoja`/`arco` (ADR-0007).
 4. Tamaño ONNX 12,8 MB en fp32: cuantizar a fp16 si importa.
+
+## Anexo: pintor v2 (2026-12-10)
+
+**Cambios:**
+- **Dioramas frontales sintéticos** (`taller/minimodelos/datos/dioramas.py`): 20.000 muestras, 42 % medianos.
+  - Composición: cielo por momento, fondo lejano, suelo con parches reales de las capturas y sujetos con sprites del juego (árboles por estación, edificios, animales, barco, personas y retratos, mesa con objetos).
+  - La ficha es exacta por construcción.
+- **Boceto desde la ficha** (`taller/minimodelos/boceto.py::componer_boceto`): usa la misma maquetación que los dioramas. `GeneradorMinimodelo` lo pasa siempre al pintor (`usar_boceto=True`).
+- **Entrenamiento:** escenas cenitales + dioramas (41.794 muestras), 120 épocas en 32 min. Validación: pérdida 0,89 y acierto 71 % (v1: 1,05 y 63 %).
+
+**Evaluación** (30 fichas vanilla × 3 semillas):
+
+| | v1 sin boceto | v2 sin boceto | v2 boceto de ficha | v2 boceto oráculo |
+|---|---|---|---|---|
+| Aislados (vanilla 5,7 %) | 4,6 % | 5,5 % | 4,7 % | 5,7 % |
+| Adherencia de color (vanilla 81 %) | 53 % | 54 % | 37 % | 76 % |
+| Latencia CPU | 98 ms | 67 ms | 64 ms | 65 ms |
+
+**Lectura a ojo** (hojas de contacto en `evaluacion/pintor-v2/`):
+- **v2** compone cuadros frontales con cielo, horizonte y sujeto: el barco de vela roja, el sol poniente en bandas, la torre de noche, el árbol en el prado y las flores. v1 daba manchas sin sujeto.
+- **Con el boceto de la ficha** la composición es todavía más estable.
+- **Limitaciones:**
+  - los sujetos siguen siendo «manchas con forma», menos limpios que los vanilla;
+  - el formato pequeño (12×16) apenas tiene sitio para un sujeto;
+  - el boceto de la ficha ignora `colores`, lo que explica la caída de la adherencia de color.
+
+**Métrica:** la coincidencia de píxel con el cuadro vanilla (10–15 %) no mide si hay sujeto. Para v3 conviene un clasificador de ficha (CAS, receta §7) o una revisión a ciegas.
+
+**Estado:** v2 es el primer pintor que produce cuadros reconocibles. Sigue desactivado por defecto hasta que el usuario decida activarlo: copiar `onnx-v2/pintor.onnx` y `pintor.meta.json` a `<dir_datos>/`, o definir `CORAZON_MINIMODELO_PINTOR`.

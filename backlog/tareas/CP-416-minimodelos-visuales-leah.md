@@ -43,10 +43,15 @@ Diseño en [`docs/receta-minimodelos.md`](../../docs/receta-minimodelos.md). Dec
 
 - **Tallista v1:** utilizable para motivos del catálogo sintético (111 motivos).
 - **Pintor v1:** respeta paleta y ambiente, pero sin boceto no compone sujetos, porque los datos son vistas cenitales del mapa. Con boceto conserva la composición. No se activa por defecto.
+- **Pintor v2 (mismo día):**
+  - dioramas frontales sintéticos y boceto desde la ficha, conectado al generador;
+  - ya compone cuadros reconocibles con cielo, horizonte y sujeto (anexo del informe);
+  - desactivado hasta que el usuario decida.
 - **Siguiente:**
-  - pasar el boceto de los estudios al pintor;
-  - añadir vistas frontales al dataset;
-  - integrar el tallista en `TallaMesa`.
+  - decidir si se activa el pintor v2;
+  - integrar el tallista en `TallaMesa`;
+  - métrica de fidelidad (CAS) y revisión a ciegas;
+  - que el boceto respete `colores`.
 
 ## Fuera de alcance
 

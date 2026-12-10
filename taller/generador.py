@@ -323,15 +323,28 @@ class GeneradorMinimodelo:
     """Primer eslabón de la cadena: el pintor discreto sobre la paleta vanilla (receta §8).
 
     Condiciona con la ficha visual (``decision["ficha_visual"]``; si falta la deriva con el
-    diccionario de palabras clave). Devuelve el lienzo interior exacto del formato, ya en paleta,
-    de modo que la canalización lo acepte sin reescalar.
+    diccionario de palabras clave) y, por defecto, con el boceto ÷4 que la maqueta de
+    ``minimodelos.boceto.componer_boceto`` deduce de esa ficha y de la semilla (pintor v2: sin
+    boceto el pintor no compone sujetos). ``usar_boceto=False`` lo desactiva. Devuelve el lienzo
+    interior exacto del formato, ya en paleta, de modo que la canalización lo acepte sin reescalar.
     """
 
     nombre = "minimodelo"
 
-    def __init__(self, ruta_onnx: Path | None = None, *, muestreador: Any = None) -> None:
+    def __init__(self, ruta_onnx: Path | None = None, *, muestreador: Any = None, usar_boceto: bool = True) -> None:
         self.ruta_onnx = Path(ruta_onnx) if ruta_onnx is not None else None
         self._muestreador = muestreador
+        self.usar_boceto = usar_boceto
+
+    def _boceto(self, ficha: dict[str, Any], formato: str, semilla: int) -> np.ndarray | None:
+        if not self.usar_boceto:
+            return None
+        from taller.minimodelos.boceto import componer_boceto
+        from taller.minimodelos.comun import TAMANOS_PINTOR
+
+        if formato not in TAMANOS_PINTOR:
+            return None
+        return componer_boceto(ficha, formato, semilla)
 
     def _obtener_muestreador(self) -> Any:
         if self._muestreador is None:
@@ -362,7 +375,8 @@ class GeneradorMinimodelo:
         ficha = {**ficha, "formato": formato}
 
         lw, lh = obtener_formato(formato).tamano_lienzo(enmarcar=True)
-        tokens = np.asarray(self._obtener_muestreador().pintar(ficha, formato, int(semilla)))
+        boceto = self._boceto(ficha, formato, int(semilla))
+        tokens = np.asarray(self._obtener_muestreador().pintar(ficha, formato, int(semilla), boceto=boceto))
         if tokens.shape != (lh, lw):
             # Otro tamaño de entrenamiento: ajuste exacto por vecino más cercano (sin suavizado).
             filas = (np.arange(lh) * tokens.shape[0]) // lh
