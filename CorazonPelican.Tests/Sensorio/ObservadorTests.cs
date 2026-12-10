@@ -242,8 +242,9 @@ public class ObservadorTests
             };
             GestorPortafolio.AplicarPropuesta(estado, perfil, pulso, new ObraPropuesta
             {
+                Accion = AccionesObra.Abrir,
                 Formato = "boceto",
-                Estado = "en_curso",
+                Plan = new() { new PartePlanPropuesta { Id = "luz", Intencion = "night light" } },
                 Decision = new DecisionObra
                 {
                     Titulo = "Summer Sketch",

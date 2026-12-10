@@ -288,20 +288,15 @@ def ensamblar_prompt(
         secciones.append(t("## Mesa de talla\nSi algo que has atendido te sugiere una forma, puedes elegir "
                            "una de opciones_talla en el campo talla. Considera tu humor y la pieza que ya hay. "
                            "Puedes parar con pausar. El campo talla basta para preparar el trabajo de hoy. "
-                           "La animación ocurre en la mesa durante tu rutina. Aún no has hecho ese corte."))
+                           "La animación ocurre en la mesa durante tu rutina. Aún no has hecho ese corte. "
+                           "Acompaña la elección con `talla_nota`: qué buscas o corriges en esta etapa."))
         if motivos_rechazo:
             secciones.append(t("Si tu única decisión era trabajar la pieza o dejarla reposar, reintenta "
                                "con solo pensamiento y talla. Omite las acciones y actos que el motor rechazó."))
 
     formatos_obra = hechos.get("formatos_obra") or []
-    if any(fmt in {"poema", "manuscrito", "apunte"} for fmt in formatos_obra):
-        secciones.append(
-            t("## Obra literaria\n"
-              "Si lo vivido hoy te pide escribir, puedes proponer `obra` con `formato` (`apunte`, `poema` o `manuscrito`), "
-              "`decision` anclada a la escena y `texto`. Si ya existe una obra `en_curso` en `obras`, puedes continuarla "
-              "indicando su `obra_id` en lugar de duplicar el título; alterna con naturalidad entre `apunte`, `poema` y `manuscrito`. "
-              "También puedes usar `ensena`, `regala` o `vende` (a precio fijo según el formato) sobre tus obras citables en `obras`.")
-        )
+    if formatos_obra or hechos.get("cuaderno") or hechos.get("pieza_en_mesa"):
+        secciones.extend(_secciones_proceso_obra(hechos))
 
     if hechos.get("impulso_social"):
         secciones.append(
@@ -426,3 +421,67 @@ def ensamblar_prompt(
     secciones.append("\n".join(idiomas_salida))
 
     return PromptEnsamblado(sistema=sistema, usuario="\n\n".join(secciones))
+
+
+def _secciones_proceso_obra(hechos: dict[str, Any]) -> list[str]:
+    """Guía del proceso de obra (ADR-0009): cuaderno, proyecto activo y pasos permitidos hoy."""
+    secciones: list[str] = []
+    cuaderno = [s for s in hechos.get("cuaderno") or [] if isinstance(s, dict) and s.get("texto")]
+    if cuaderno:
+        lineas = [t("- (día {dia}) {texto}").format(dia=s.get("dia", "?"), texto=s["texto"]) for s in cuaderno]
+        secciones.append(t("## Cuaderno") + "\n" + "\n".join(lineas))
+
+    pieza = hechos.get("pieza_en_mesa")
+    if isinstance(pieza, dict) and (pieza.get("inspiracion") or pieza.get("intenciones")):
+        lineas = []
+        if pieza.get("inspiracion"):
+            lineas.append(t("Nació de: {valor}").format(valor=pieza["inspiracion"]))
+        lineas.extend(f"- {i}" for i in pieza.get("intenciones") or [])
+        secciones.append(t("## Pieza en la mesa") + "\n" + "\n".join(lineas))
+
+    taller = hechos.get("obra_en_taller")
+    if isinstance(taller, dict):
+        lineas = [
+            t("`{id}` · {formato} «{titulo}» · fase `{fase}` · sesiones {sesiones} · revisiones {revisiones}/{max}").format(
+                id=taller.get("id", ""),
+                formato=taller.get("formato", ""),
+                titulo=taller.get("titulo", ""),
+                fase=taller.get("fase", ""),
+                sesiones=taller.get("sesiones", 0),
+                revisiones=taller.get("revisiones", 0),
+                max=taller.get("max_revisiones", 3),
+            )
+        ]
+        for parte in taller.get("plan") or []:
+            if isinstance(parte, dict):
+                lineas.append(f"- `{parte.get('id')}` [{parte.get('estado')}] — {parte.get('intencion', '')}")
+        if taller.get("reposo_hasta"):
+            lineas.append(t("Reposa hasta el día {dia}.").format(dia=taller["reposo_hasta"]))
+        if taller.get("nota_proxima_sesion"):
+            lineas.append(t("Te dejaste anotado: {valor}").format(valor=taller["nota_proxima_sesion"]))
+        if taller.get("texto"):
+            lineas.append(t("Texto hasta ahora:") + "\n" + str(taller["texto"]))
+        for instruccion in taller.get("instrucciones_visuales") or []:
+            lineas.append(f"- {instruccion}")
+        secciones.append(t("## Obra en el taller") + "\n" + "\n".join(lineas))
+
+    acciones = [a for a in hechos.get("acciones_obra") or [] if isinstance(a, str)]
+    guia = [
+        t("Creas como un artista: no cada día sale una obra. Lo que te llame la atención hoy va a tu cuaderno con "
+          "`semillas` (una o dos observaciones breves y concretas). Una obra nace cuando varias semillas convergen."),
+    ]
+    if acciones:
+        guia.append(t("Pasos de obra que puedes dar hoy en `obra.accion`: {acciones}.").format(acciones=", ".join(f"`{a}`" for a in acciones)))
+        guia.append(
+            t("`abrir`: un único proyecto con `plan` (partes con id e intención) y, si quieres, la primera `parte`. "
+              "`trabajar`: una sola `parte` del plan por sesión, con `texto` completo acumulado (o `instruccion_visual` en un cuadro) "
+              "y `nota_proxima_sesion`. Al completar el borrador la obra reposa unos días. `revisar`: tras el reposo, `cambios` "
+              "concretos y el `texto` revisado. `cerrar`: cuando ya dice lo que querías. `abandonar`: si ya no te dice nada; "
+              "su idea vuelve al cuaderno. Los apuntes sueltos son semillas, no obras.")
+        )
+    else:
+        guia.append(t("Hoy no toca dar ningún paso de obra: deja reposar lo que tengas o sigue llenando el cuaderno."))
+    guia.append(t("Puedes usar `ensena`, `regala` o `vende` (a precio fijo según el formato) sobre tus obras terminadas en `obras`."))
+    secciones.append(t("## Proceso de obra") + "\n" + "\n".join(guia))
+    return secciones
+

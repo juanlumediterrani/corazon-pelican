@@ -1,0 +1,42 @@
+{
+  "obra_id": "elliott-0003",
+  "formato": "poema",
+  "decision": {
+    "titulo": "Marea en el muelle",
+    "tema": "el golpe lento de la marea sobre los pilotes del muelle",
+    "composicion": "tres estrofas: pilotes, espuma, silencio",
+    "paleta": "salitre, madera húmeda y azul nocturno",
+    "nota": "quiero que el ritmo baje como la marea"
+  },
+  "estado": "en_curso",
+  "intentos": 1,
+  "texto": "Sobre los pilotes viejos\nrespira despacio el mar.",
+  "creado_en": {
+    "dia": 12,
+    "hora": 900
+  },
+  "fase": "borrador",
+  "plan": [
+    {
+      "id": "pilotes",
+      "intencion": "el golpe del agua en la madera",
+      "estado": "borrador"
+    },
+    {
+      "id": "espuma",
+      "intencion": "la línea blanca que se borra",
+      "estado": "pendiente"
+    }
+  ],
+  "versiones": [
+    {
+      "dia": 12,
+      "accion": "abrir",
+      "texto": "Sobre los pilotes viejos\nrespira despacio el mar."
+    }
+  ],
+  "nota_proxima_sesion": "mañana la espuma",
+  "sesiones": 1,
+  "revisiones": 0,
+  "ultima_sesion_dia": 12
+}

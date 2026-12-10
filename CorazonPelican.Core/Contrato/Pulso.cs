@@ -53,6 +53,34 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("estado")] public string Estado { get; set; } = "";
     }
 
+    /// <summary>Proyecto de obra activo tal como viaja en <c>hechos.obra_en_taller</c> (ADR-0009).</summary>
+    public sealed class ObraEnTaller
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("formato")] public string Formato { get; set; } = "";
+        [JsonPropertyName("titulo")] public string Titulo { get; set; } = "";
+        [JsonPropertyName("tema"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Tema { get; set; }
+        [JsonPropertyName("fase")] public string Fase { get; set; } = "";
+        [JsonPropertyName("plan")] public List<ParteObra> Plan { get; set; } = new();
+        [JsonPropertyName("texto"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Texto { get; set; }
+        [JsonPropertyName("instrucciones_visuales"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? InstruccionesVisuales { get; set; }
+        [JsonPropertyName("nota_proxima_sesion"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? NotaProximaSesion { get; set; }
+        [JsonPropertyName("reposo_hasta"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ReposoHasta { get; set; }
+        [JsonPropertyName("sesiones")] public int Sesiones { get; set; }
+        [JsonPropertyName("revisiones")] public int Revisiones { get; set; }
+        [JsonPropertyName("max_revisiones")] public int MaxRevisiones { get; set; }
+    }
+
+    /// <summary>Pieza de talla en la mesa tal como viaja en <c>hechos.pieza_en_mesa</c> (ADR-0007, ADR-0009).</summary>
+    public sealed class PiezaEnMesaPulso
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("motivo")] public string Motivo { get; set; } = "";
+        [JsonPropertyName("etapa")] public string Etapa { get; set; } = "";
+        [JsonPropertyName("inspiracion"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Inspiracion { get; set; }
+        [JsonPropertyName("intenciones"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Intenciones { get; set; }
+    }
+
     public sealed class EntradaBufer
     {
         [JsonPropertyName("hora")] public int Hora { get; set; }

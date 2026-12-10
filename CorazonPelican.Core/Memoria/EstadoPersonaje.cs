@@ -44,6 +44,11 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "portafolio")]
         public List<ObraPortafolio> Portafolio { get; set; } = new();
 
+        /// <summary>Cuaderno del artista: semillas sin usar que aún no son obra (ADR-0009).</summary>
+        [JsonPropertyName("cuaderno")]
+        [DataMember(Name = "cuaderno")]
+        public List<SemillaCuaderno>? Cuaderno { get; set; }
+
         [JsonPropertyName("compromisos")]
         [DataMember(Name = "compromisos")]
         public List<CompromisoEstado> Compromisos { get; set; } = new();
@@ -317,6 +322,48 @@ namespace CorazonPelican.Core.Memoria
         [JsonPropertyName("creado_en")]
         [DataMember(Name = "creado_en")]
         public TiempoJuego? CreadoEn { get; set; }
+
+        /// <summary>Fase interna del proyecto (ADR-0009); <c>null</c> en obras cerradas o heredadas sin proceso.</summary>
+        [JsonPropertyName("fase")]
+        [DataMember(Name = "fase")]
+        public string? Fase { get; set; }
+
+        [JsonPropertyName("plan")]
+        [DataMember(Name = "plan")]
+        public List<ParteObra>? Plan { get; set; }
+
+        [JsonPropertyName("versiones")]
+        [DataMember(Name = "versiones")]
+        public List<VersionObra>? Versiones { get; set; }
+
+        [JsonPropertyName("nota_proxima_sesion")]
+        [DataMember(Name = "nota_proxima_sesion")]
+        public string? NotaProximaSesion { get; set; }
+
+        [JsonPropertyName("reposo_hasta")]
+        [DataMember(Name = "reposo_hasta")]
+        public int? ReposoHasta { get; set; }
+
+        [JsonPropertyName("sesiones")]
+        [DataMember(Name = "sesiones")]
+        public int Sesiones { get; set; }
+
+        [JsonPropertyName("revisiones")]
+        [DataMember(Name = "revisiones")]
+        public int Revisiones { get; set; }
+
+        [JsonPropertyName("ultima_sesion_dia")]
+        [DataMember(Name = "ultima_sesion_dia")]
+        public int? UltimaSesionDia { get; set; }
+
+        [JsonPropertyName("instrucciones_visuales")]
+        [DataMember(Name = "instrucciones_visuales")]
+        public List<string>? InstruccionesVisuales { get; set; }
+
+        /// <summary>El proyecto sigue vivo en el taller: tiene fase y está en curso.</summary>
+        public bool EsProyectoActivo()
+            => !string.IsNullOrWhiteSpace(this.Fase)
+               && string.Equals(this.Estado, "en_curso", StringComparison.Ordinal);
     }
 
     [DataContract]

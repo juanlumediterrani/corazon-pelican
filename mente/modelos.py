@@ -239,10 +239,22 @@ def estrechar_esquema(
             and isinstance(item.get("id"), str)
             and item.get("estado") == "en_curso"
         )
+        taller = (pulso.get("hechos") or {}).get("obra_en_taller")
+        if isinstance(taller, dict) and isinstance(taller.get("id"), str):
+            obras_en_curso = _deduplicar([taller["id"], *obras_en_curso])
         if obras_en_curso:
             obra_props["obra_id"] = {"type": "string", "enum": obras_en_curso}
         else:
             obra_props.pop("obra_id", None)
+
+        # ADR-0009: solo los pasos del proceso que el motor aceptaría hoy.
+        acciones_obra = (pulso.get("hechos") or {}).get("acciones_obra")
+        if isinstance(acciones_obra, list):
+            permitidas = [a for a in defs.get("accionObra", {}).get("enum", []) if a in acciones_obra]
+            if permitidas:
+                obra_props["accion"] = {"enum": permitidas}
+            else:
+                props.pop("obra", None)
 
     agenda_prop = esquema.get("properties", {}).get("agenda")
     if isinstance(agenda_prop, dict):

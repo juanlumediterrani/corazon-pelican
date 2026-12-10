@@ -1,7 +1,7 @@
 ---
 id: CP-415
 titulo: La obra como proceso · cuaderno, proyecto por fases, reposo y revisión para Elliott y Leah
-estado: pendiente
+estado: en-curso
 fecha: 2026-12-10
 prioridad: P1
 hito: F4
@@ -19,7 +19,7 @@ Que Elliott y Leah creen como artistas y no como generadores diarios: anotar sem
 
 La parte visual de Leah se articula aquí **sin depender de un generador nuevo**. Cada etapa produce una *instrucción visual* estructurada y el generador actual (`taller/generador.py`: SVG validado → rejilla → boceto, y catálogo de talla) la materializa. Los minimodelos de difusión ([`CP-416`](CP-416-minimodelos-visuales-leah.md)) se enchufan después sobre esa misma interfaz.
 
-Decisión: [`ADR-0009`](../../docs/adr/0009-obra-como-proceso.md) (propuesto).
+Decisión: [`ADR-0009`](../../docs/adr/0009-obra-como-proceso.md) (aceptado).
 
 ## Diagnóstico (código en `main`, 2026-12-10)
 
@@ -61,14 +61,27 @@ Cupo: **un proyecto mayor activo por personaje** (sustituye a `MaxObrasNuevasPor
 
 ## Criterios de aceptación
 
-- [ ] `ObraTextoTests` / `test_obras_texto.py`: un poema recorre `borrador` (≥ 2 sesiones en días distintos) → `reposo` → `revision` → `terminada` con un solo `obra_id`, texto acumulado y al menos dos versiones.
-- [ ] El motor rechaza `abrir` con proyecto activo, `cerrar` antes de `reposo_hasta` y una segunda sesión el mismo día.
-- [ ] La sesión de borrador recibe en el prompt el texto existente y la nota previa (test de ensamblado).
-- [ ] La revisión produce y aplica una lista de cambios; un texto sin cambios aplicables no se marca revisado.
-- [ ] Simulación de 28 días con Elliott: ≤ 4 obras terminadas, 0 títulos duplicados, apuntes solo en cuaderno.
-- [ ] Leah: un `cuadro_pequeno` con 1 estudio previo cierra con un único sprite; una talla con motivo del cuaderno registra intención en las tres etapas (`TallaMesaTests`).
-- [ ] Migración: un estado guardado con obras `en_curso` de CP-414 carga sin pérdida.
-- [ ] `dotnet build`, `dotnet test` y `python3 -m pytest -q` en verde; `docs/contrato-pelican4ever.md` / ADR-0005 / ADR-0007 actualizados en el mismo commit.
+- [x] `ObraTextoTests` / `test_obras_texto.py`: un poema recorre `borrador` (2 sesiones en días distintos) → `reposo` → `revision` → `terminada` con un solo `obra_id`, texto acumulado y tres versiones.
+- [x] El motor rechaza `abrir` con proyecto activo o sin cuaderno, `cerrar` antes del reposo, `revisar` sin cambios y una segunda sesión el mismo día.
+- [x] La sesión de borrador recibe en el prompt el texto existente, la parte de hoy y la nota previa (`test_sesion_de_trabajo_escribe_solo_la_parte_de_hoy...`).
+- [x] La revisión produce y aplica una lista de cambios; sin cambios, la sesión se convierte en `cerrar` y el motor no cuenta una revisión vacía.
+- [ ] Simulación de 28 días con Elliott y proveedor real: ≤ 4 obras terminadas, 0 títulos duplicados, apuntes solo en cuaderno. *Pendiente de una corrida con modelo real (AWS o slot DEV 🎮). Las reglas garantizan 0 duplicados, ningún apunte nuevo y un único proyecto activo. No garantizan por sí solas el tope de 4: un poema de una parte puede cerrarse cada 3 días si el cuaderno lo permite.*
+- [x] Leah: un `cuadro_pequeno` con estudio previo cierra con un único sprite, aceptado solo en fase `cierre`. Una talla guarda la inspiración del cuaderno y la intención de cada etapa (`TallaMesaTests`).
+- [x] Migración: un estado guardado con obras literarias `en_curso` de CP-414 carga en `fase: borrador` sin pérdida.
+- [x] `dotnet build`, `dotnet test` (512) y `python3 -m pytest -q` (176) en verde; ADR-0005, ADR-0007, ADR-0009 y `docs/contrato-pelican4ever.md` actualizados en el mismo commit.
+
+## Cierre parcial (2026-12-10)
+
+Implementado en esta entrega:
+- **Contrato:** esquemas (`comun`, `obra`, `respuesta`, `pulso`), ejemplos válidos e inválidos y DTOs C#.
+- **Core:** `GestorCuaderno` nuevo; `GestorPortafolio` con transiciones, versiones y `AccionesPermitidas`; `MigradorEstado`; `TallaMesa`, con intención e inspiración; `ValidadorMenciones`, que cubre los nuevos campos de prosa; proyección en la API de memoria.
+- **Motor:** `hechos.obra_en_taller`, `acciones_obra` y `cuaderno` en el pulso.
+- **Mente:** sesiones de borrador y revisión, estrechamiento de `obra.accion`, guía del proceso en el prompt y cierre visual con un único sprite.
+
+Desviaciones respecto al alcance:
+- Los estudios de un cuadro son partes del plan con `instruccion_visual`, no obras `boceto` independientes.
+- La talla sigue usando los tres motivos del catálogo (CP-416).
+- El tope de 4 obras en 28 días queda por medir con un modelo real.
 
 ## Fuera de alcance
 

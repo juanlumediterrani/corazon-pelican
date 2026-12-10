@@ -22,6 +22,8 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("relacion")] public ImpresionRelacionPropuesta? Relacion { get; set; }
         [JsonPropertyName("talla")] public string? Talla { get; set; }
         [JsonPropertyName("obra")] public ObraPropuesta? Obra { get; set; }
+        [JsonPropertyName("semillas")] public List<string>? Semillas { get; set; }
+        [JsonPropertyName("talla_nota")] public string? TallaNota { get; set; }
         [JsonPropertyName("agenda")] public List<EstadoAgenda>? Agenda { get; set; }
     }
 
@@ -84,12 +86,17 @@ namespace CorazonPelican.Core.Contrato
 
     public sealed class ObraPropuesta
     {
+        [JsonPropertyName("accion")] public string Accion { get; set; } = "";
         [JsonPropertyName("obra_id")] public string? ObraId { get; set; }
         [JsonPropertyName("formato")] public string Formato { get; set; } = "";
         [JsonPropertyName("decision")] public DecisionObra Decision { get; set; } = new();
+        [JsonPropertyName("plan")] public List<PartePlanPropuesta>? Plan { get; set; }
+        [JsonPropertyName("parte")] public string? Parte { get; set; }
         [JsonPropertyName("texto")] public string? Texto { get; set; }
+        [JsonPropertyName("instruccion_visual")] public string? InstruccionVisual { get; set; }
+        [JsonPropertyName("cambios")] public List<string>? Cambios { get; set; }
+        [JsonPropertyName("nota_proxima_sesion")] public string? NotaProximaSesion { get; set; }
         [JsonPropertyName("autocritica")] public string? Autocritica { get; set; }
-        [JsonPropertyName("estado")] public string? Estado { get; set; }
         [JsonPropertyName("intentos")] public int? Intentos { get; set; }
     }
 

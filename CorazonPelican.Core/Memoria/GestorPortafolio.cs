@@ -18,7 +18,12 @@ namespace CorazonPelican.Core.Memoria
     public static class GestorPortafolio
     {
         public const int MaxIntentosAutocritica = 2;
-        public const int MaxObrasNuevasPorDia = 2;
+
+        /// <summary>Revisiones como máximo antes de tener que cerrar o abandonar (ADR-0009).</summary>
+        public const int MaxRevisiones = 3;
+
+        /// <summary>Versiones de texto que se conservan por obra.</summary>
+        public const int MaxVersiones = 6;
 
         public static readonly IReadOnlyCollection<string> FormatosTexto = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -70,6 +75,113 @@ namespace CorazonPelican.Core.Memoria
             return string.Create(CultureInfo.InvariantCulture, $"{prefijo}{max + 1:D4}");
         }
 
+        /// <summary>Formatos menores que ya no son obra: van al cuaderno como semillas (ADR-0009).</summary>
+        public static bool EsFormatoMenor(string? formato) => string.Equals(formato, "apunte", StringComparison.Ordinal);
+
+        /// <summary>Días que una obra reposa entre el borrador completo y la primera revisión.</summary>
+        public static int DiasReposo(string? formato) => formato == "manuscrito" ? 3 : 2;
+
+        /// <summary>Extensión máxima del texto acumulado de una obra literaria.</summary>
+        public static int MaxCaracteresTexto(string? formato) => formato switch
+        {
+            "manuscrito" => 6000,
+            "poema" => 2400,
+            _ => 1200,
+        };
+
+        /// <summary>El proyecto activo más reciente del personaje, si lo hay (ADR-0009).</summary>
+        public static ObraPortafolio? ProyectoActivo(EstadoPersonaje? estado)
+            => estado?.Portafolio.LastOrDefault(o => o is not null && o.EsProyectoActivo());
+
+        /// <summary>Pasos del proceso que el motor aceptaría hoy; alimenta <c>hechos.acciones_obra</c>.</summary>
+        public static List<string> AccionesPermitidas(EstadoPersonaje estado, PerfilPersonaje perfil, int dia)
+        {
+            var acciones = new List<string>();
+            if (estado is null || perfil is null)
+            {
+                return acciones;
+            }
+
+            var activo = ProyectoActivo(estado);
+            if (activo is null)
+            {
+                if (perfil.FormatosObra.Any(f => !EsFormatoMenor(f))
+                    && GestorCuaderno.Contar(estado) >= GestorCuaderno.MinSemillasParaAbrir)
+                {
+                    acciones.Add(AccionesObra.Abrir);
+                }
+
+                return acciones;
+            }
+
+            var sesionHoy = activo.UltimaSesionDia == dia;
+            switch (activo.Fase)
+            {
+                case FasesObra.Borrador:
+                    if (!sesionHoy)
+                    {
+                        acciones.Add(AccionesObra.Trabajar);
+                    }
+
+                    break;
+                case FasesObra.Reposo:
+                    if (activo.ReposoHasta is null || dia >= activo.ReposoHasta)
+                    {
+                        if (!sesionHoy)
+                        {
+                            acciones.Add(AccionesObra.Revisar);
+                        }
+
+                        acciones.Add(AccionesObra.Cerrar);
+                    }
+
+                    break;
+                case FasesObra.Revision:
+                    if (!sesionHoy && activo.Revisiones < MaxRevisiones)
+                    {
+                        acciones.Add(AccionesObra.Revisar);
+                    }
+
+                    acciones.Add(AccionesObra.Cerrar);
+                    break;
+                case FasesObra.Cierre:
+                    acciones.Add(AccionesObra.Cerrar);
+                    break;
+            }
+
+            acciones.Add(AccionesObra.Abandonar);
+            return acciones;
+        }
+
+        /// <summary>Proyecta el proyecto activo para <c>hechos.obra_en_taller</c>.</summary>
+        public static ObraEnTaller? ProyectarObraEnTaller(EstadoPersonaje estado)
+        {
+            var activo = ProyectoActivo(estado);
+            if (activo is null)
+            {
+                return null;
+            }
+
+            return new ObraEnTaller
+            {
+                Id = activo.ObraId,
+                Formato = activo.Formato,
+                Titulo = string.IsNullOrWhiteSpace(activo.Decision?.Titulo) ? activo.ObraId : activo.Decision.Titulo.Trim(),
+                Tema = string.IsNullOrWhiteSpace(activo.Decision?.Tema) ? null : activo.Decision.Tema.Trim(),
+                Fase = activo.Fase ?? FasesObra.Borrador,
+                Plan = (activo.Plan ?? new List<ParteObra>())
+                    .Select(p => new ParteObra { Id = p.Id, Intencion = p.Intencion, Estado = p.Estado })
+                    .ToList(),
+                Texto = string.IsNullOrWhiteSpace(activo.Texto) ? null : activo.Texto,
+                InstruccionesVisuales = activo.InstruccionesVisuales is { Count: > 0 } iv ? iv.ToList() : null,
+                NotaProximaSesion = string.IsNullOrWhiteSpace(activo.NotaProximaSesion) ? null : activo.NotaProximaSesion,
+                ReposoHasta = activo.ReposoHasta,
+                Sesiones = Math.Max(0, activo.Sesiones),
+                Revisiones = Math.Max(0, activo.Revisiones),
+                MaxRevisiones = MaxRevisiones,
+            };
+        }
+
         public static MotivoRechazo? ValidarPropuesta(
             ObraPropuesta? propuesta,
             PerfilPersonaje perfil,
@@ -84,6 +196,15 @@ namespace CorazonPelican.Core.Memoria
             if (perfil is null)
             {
                 throw new ArgumentNullException(nameof(perfil));
+            }
+
+            var accion = propuesta.Accion?.Trim() ?? string.Empty;
+            if (accion is not (AccionesObra.Abrir or AccionesObra.Trabajar or AccionesObra.Revisar or AccionesObra.Cerrar or AccionesObra.Abandonar))
+            {
+                return new MotivoRechazo(
+                    "accion_obra_invalida",
+                    "obra.accion",
+                    "indica qué paso das con la obra: abrir, trabajar, revisar, cerrar o abandonar");
             }
 
             if (string.IsNullOrWhiteSpace(propuesta.Formato)
@@ -117,84 +238,278 @@ namespace CorazonPelican.Core.Memoria
                     $"una obra admite como máximo {MaxIntentosAutocritica} intentos de revisión");
             }
 
-            if (propuesta.Estado is not null
-                && propuesta.Estado is not (EstadosObra.EnCurso or EstadosObra.Terminada or EstadosObra.Descartada))
+            var esTexto = EsFormatoTexto(propuesta.Formato);
+            if (esTexto && !string.IsNullOrWhiteSpace(propuesta.Texto)
+                && propuesta.Texto.Trim().Length > MaxCaracteresTexto(propuesta.Formato))
             {
                 return new MotivoRechazo(
-                    "estado_obra_invalido",
-                    "obra.estado",
-                    $"el estado inicial de la obra no puede ser «{propuesta.Estado}»");
+                    "obra_texto_largo",
+                    "obra.texto",
+                    $"el texto supera la extensión de un {propuesta.Formato} ({MaxCaracteresTexto(propuesta.Formato)} caracteres)");
             }
 
-            if (estado is not null)
+            if (accion == AccionesObra.Abrir)
             {
-                if (!string.IsNullOrWhiteSpace(propuesta.ObraId))
-                {
-                    var idBuscado = propuesta.ObraId.Trim();
-                    var existente = estado.Portafolio.FirstOrDefault(
-                        o => o is not null && string.Equals(o.ObraId, idBuscado, StringComparison.Ordinal));
-                    if (existente is null)
-                    {
-                        return new MotivoRechazo(
-                            "obra_inexistente",
-                            "obra.obra_id",
-                            $"no existe ninguna obra con identificador «{idBuscado}»");
-                    }
-
-                    if (!string.Equals(existente.Estado, EstadosObra.EnCurso, StringComparison.Ordinal))
-                    {
-                        return new MotivoRechazo(
-                            "obra_no_continuable",
-                            "obra.obra_id",
-                            $"la obra «{idBuscado}» ya está «{existente.Estado}» y no puede modificarse");
-                    }
-                }
-                else
-                {
-                    if (diaActual is int dia && estado.Portafolio.Count(o => o?.CreadoEn?.Dia == dia) >= MaxObrasNuevasPorDia)
-                    {
-                        return new MotivoRechazo(
-                            "cupo_obras_dia",
-                            "obra",
-                            $"ya has iniciado el máximo de {MaxObrasNuevasPorDia} obras nuevas en el día actual");
-                    }
-
-                    var tituloPropuesto = d.Titulo.Trim();
-                    if (estado.Portafolio.Any(o =>
-                        o is not null
-                        && o.Estado is EstadosObra.EnCurso or EstadosObra.Terminada
-                        && string.Equals(o.Decision?.Titulo?.Trim(), tituloPropuesto, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        return new MotivoRechazo(
-                            "obra_duplicada",
-                            "obra.decision.titulo",
-                            $"ya tienes una obra titulada «{tituloPropuesto}»");
-                    }
-                }
+                return ValidarApertura(propuesta, perfil, estado, esTexto);
             }
 
-            if (EsFormatoTexto(propuesta.Formato))
+            if (string.IsNullOrWhiteSpace(propuesta.ObraId))
             {
-                var estadoEfectivo = ResolverEstadoInicial(propuesta);
-                if (estadoEfectivo == EstadosObra.Terminada && string.IsNullOrWhiteSpace(propuesta.Texto))
+                return new MotivoRechazo(
+                    "obra_id_requerido",
+                    "obra.obra_id",
+                    $"para {accion} una obra indica su obra_id del taller");
+            }
+
+            if (estado is null)
+            {
+                return null;
+            }
+
+            var idBuscado = propuesta.ObraId.Trim();
+            var existente = estado.Portafolio.FirstOrDefault(
+                o => o is not null && string.Equals(o.ObraId, idBuscado, StringComparison.Ordinal));
+            if (existente is null)
+            {
+                return new MotivoRechazo(
+                    "obra_inexistente",
+                    "obra.obra_id",
+                    $"no existe ninguna obra con identificador «{idBuscado}»");
+            }
+
+            if (!existente.EsProyectoActivo())
+            {
+                return new MotivoRechazo(
+                    "obra_no_continuable",
+                    "obra.obra_id",
+                    $"la obra «{idBuscado}» ya está «{existente.Estado}» y no puede modificarse");
+            }
+
+            if (!string.Equals(existente.Formato, propuesta.Formato.Trim(), StringComparison.Ordinal))
+            {
+                return new MotivoRechazo(
+                    "formato_distinto",
+                    "obra.formato",
+                    $"«{idBuscado}» es un {existente.Formato}; no puede cambiar de formato a mitad de proceso");
+            }
+
+            if (accion == AccionesObra.Abandonar)
+            {
+                return null;
+            }
+
+            var sesionHoy = diaActual is int dia && existente.UltimaSesionDia == dia;
+            var reposoCumplido = existente.ReposoHasta is null || (diaActual is int diaR && diaR >= existente.ReposoHasta);
+
+            if (accion == AccionesObra.Trabajar)
+            {
+                if (existente.Fase != FasesObra.Borrador)
                 {
-                    return new MotivoRechazo(
-                        "obra_texto_vacio",
-                        "obra.texto",
-                        "una obra literaria terminada debe incluir su texto");
+                    return FaseNoAdmite(accion, existente);
                 }
 
-                if (propuesta.Estado is null && string.IsNullOrWhiteSpace(propuesta.Texto))
+                if (sesionHoy)
+                {
+                    return SesionYaHecha(existente);
+                }
+
+                var errorParte = ValidarParte(propuesta.Parte, existente.Plan, permitirRevisada: false);
+                if (errorParte is not null)
+                {
+                    return errorParte;
+                }
+
+                return ValidarMaterial(propuesta, esTexto, accion);
+            }
+
+            if (accion == AccionesObra.Revisar)
+            {
+                if (existente.Fase == FasesObra.Reposo && !reposoCumplido)
                 {
                     return new MotivoRechazo(
-                        "obra_texto_vacio",
-                        "obra.texto",
-                        "una propuesta de obra literaria debe incluir su texto o marcar estado en_curso o descartada");
+                        "obra_en_reposo",
+                        "obra.accion",
+                        $"«{existente.Decision?.Titulo}» reposa hasta el día {existente.ReposoHasta}; míralo con ojos frescos entonces");
                 }
+
+                if (existente.Fase is not (FasesObra.Reposo or FasesObra.Revision))
+                {
+                    return FaseNoAdmite(accion, existente);
+                }
+
+                if (sesionHoy)
+                {
+                    return SesionYaHecha(existente);
+                }
+
+                if (existente.Revisiones >= MaxRevisiones)
+                {
+                    return new MotivoRechazo(
+                        "revisiones_agotadas",
+                        "obra.accion",
+                        $"ya has revisado «{existente.Decision?.Titulo}» {MaxRevisiones} veces: ciérrala o abandónala");
+                }
+
+                if (propuesta.Cambios is not { Count: > 0 } || propuesta.Cambios.Any(string.IsNullOrWhiteSpace))
+                {
+                    return new MotivoRechazo(
+                        "revision_sin_cambios",
+                        "obra.cambios",
+                        "una revisión enumera los cambios concretos que haces; si no hay ninguno, cierra la obra");
+                }
+
+                return ValidarMaterial(propuesta, esTexto, accion);
+            }
+
+            // Cerrar.
+            if (existente.Fase == FasesObra.Borrador || (existente.Fase == FasesObra.Reposo && !reposoCumplido))
+            {
+                return new MotivoRechazo(
+                    "obra_sin_revisar",
+                    "obra.accion",
+                    "una obra se cierra después del reposo, al volver a leerla; antes termina el borrador y déjala reposar");
+            }
+
+            if (esTexto && string.IsNullOrWhiteSpace(propuesta.Texto) && string.IsNullOrWhiteSpace(existente.Texto))
+            {
+                return new MotivoRechazo(
+                    "obra_texto_vacio",
+                    "obra.texto",
+                    "una obra literaria terminada debe incluir su texto");
             }
 
             return null;
         }
+
+        private static MotivoRechazo? ValidarApertura(ObraPropuesta propuesta, PerfilPersonaje perfil, EstadoPersonaje? estado, bool esTexto)
+        {
+            if (!string.IsNullOrWhiteSpace(propuesta.ObraId))
+            {
+                return new MotivoRechazo(
+                    "abrir_con_obra_id",
+                    "obra.obra_id",
+                    "abrir crea un proyecto nuevo: no lleva obra_id; para seguir uno existente usa trabajar");
+            }
+
+            if (EsFormatoMenor(propuesta.Formato))
+            {
+                return new MotivoRechazo(
+                    "apunte_en_cuaderno",
+                    "obra.formato",
+                    "un apunte suelto va a tu cuaderno como semilla (campo semillas), no al portafolio");
+            }
+
+            var plan = propuesta.Plan;
+            if (plan is not { Count: > 0 } || plan.Count > 12
+                || plan.Any(p => p is null || string.IsNullOrWhiteSpace(p.Id) || string.IsNullOrWhiteSpace(p.Intencion))
+                || plan.Select(p => p.Id.Trim()).Distinct(StringComparer.Ordinal).Count() != plan.Count)
+            {
+                return new MotivoRechazo(
+                    "plan_obra_invalido",
+                    "obra.plan",
+                    "abrir una obra exige un plan de 1 a 12 partes con id único e intención");
+            }
+
+            if (!string.IsNullOrWhiteSpace(propuesta.Parte)
+                && !plan.Any(p => string.Equals(p.Id.Trim(), propuesta.Parte.Trim(), StringComparison.Ordinal)))
+            {
+                return new MotivoRechazo("parte_inexistente", "obra.parte", $"la parte «{propuesta.Parte}» no está en el plan");
+            }
+
+            if (propuesta.Cambios is { Count: > 0 })
+            {
+                return new MotivoRechazo("cambios_fuera_de_revision", "obra.cambios", "los cambios pertenecen a una revisión, no a la apertura");
+            }
+
+            if (estado is null)
+            {
+                return null;
+            }
+
+            if (ProyectoActivo(estado) is { } activo)
+            {
+                return new MotivoRechazo(
+                    "proyecto_activo",
+                    "obra.accion",
+                    $"ya tienes «{activo.Decision?.Titulo}» ({activo.ObraId}) entre manos: trabájala, ciérrala o abandónala antes de empezar otra");
+            }
+
+            if (GestorCuaderno.Contar(estado) < GestorCuaderno.MinSemillasParaAbrir)
+            {
+                return new MotivoRechazo(
+                    "cuaderno_insuficiente",
+                    "obra.accion",
+                    $"una obra nace de varias observaciones: anota al menos {GestorCuaderno.MinSemillasParaAbrir} semillas en tu cuaderno antes de abrirla");
+            }
+
+            var tituloPropuesto = propuesta.Decision.Titulo.Trim();
+            if (estado.Portafolio.Any(o =>
+                o is not null
+                && o.Estado is EstadosObra.EnCurso or EstadosObra.Terminada
+                && string.Equals(o.Decision?.Titulo?.Trim(), tituloPropuesto, StringComparison.OrdinalIgnoreCase)))
+            {
+                return new MotivoRechazo(
+                    "obra_duplicada",
+                    "obra.decision.titulo",
+                    $"ya tienes una obra titulada «{tituloPropuesto}»");
+            }
+
+            return null;
+        }
+
+        private static MotivoRechazo? ValidarParte(string? parte, List<ParteObra>? plan, bool permitirRevisada)
+        {
+            if (string.IsNullOrWhiteSpace(parte))
+            {
+                return new MotivoRechazo("parte_requerida", "obra.parte", "indica en qué parte del plan trabajas hoy");
+            }
+
+            var encontrada = plan?.FirstOrDefault(p => string.Equals(p.Id, parte.Trim(), StringComparison.Ordinal));
+            if (encontrada is null)
+            {
+                return new MotivoRechazo("parte_inexistente", "obra.parte", $"la parte «{parte}» no está en el plan");
+            }
+
+            if (!permitirRevisada && encontrada.Estado == EstadosParteObra.Revisada)
+            {
+                return new MotivoRechazo("parte_revisada", "obra.parte", $"la parte «{parte}» ya está revisada");
+            }
+
+            return null;
+        }
+
+        private static MotivoRechazo? ValidarMaterial(ObraPropuesta propuesta, bool esTexto, string accion)
+        {
+            if (esTexto && string.IsNullOrWhiteSpace(propuesta.Texto))
+            {
+                return new MotivoRechazo(
+                    "obra_texto_vacio",
+                    "obra.texto",
+                    $"al {accion} una obra literaria envía su texto completo tal como queda hoy");
+            }
+
+            if (!esTexto && accion == AccionesObra.Trabajar && string.IsNullOrWhiteSpace(propuesta.InstruccionVisual))
+            {
+                return new MotivoRechazo(
+                    "instruccion_visual_vacia",
+                    "obra.instruccion_visual",
+                    "describe en instruccion_visual qué estudias o resuelves hoy en el cuadro");
+            }
+
+            return null;
+        }
+
+        private static MotivoRechazo FaseNoAdmite(string accion, ObraPortafolio obra)
+            => new(
+                "fase_no_admite",
+                "obra.accion",
+                $"«{obra.Decision?.Titulo}» está en fase {obra.Fase}; no admite {accion}");
+
+        private static MotivoRechazo SesionYaHecha(ObraPortafolio obra)
+            => new(
+                "sesion_obra_hoy",
+                "obra.accion",
+                $"hoy ya has trabajado en «{obra.Decision?.Titulo}»; vuelve a ella otro día");
 
         public static ObraPortafolio AplicarPropuesta(
             EstadoPersonaje estado,
@@ -225,10 +540,9 @@ namespace CorazonPelican.Core.Memoria
             var dia = Math.Max(1, pulso.TiempoJuego?.Dia ?? 1);
             var hora = Math.Clamp(pulso.TiempoJuego?.Hora ?? HoraJuego.InicioDia, HoraJuego.InicioDia, HoraJuego.FinDia);
             var esTexto = EsFormatoTexto(propuesta.Formato);
-            var estadoEfectivo = ResolverEstadoInicial(propuesta);
+            var accion = propuesta.Accion.Trim();
             var d = propuesta.Decision;
             var autocritica = string.IsNullOrWhiteSpace(propuesta.Autocritica) ? null : propuesta.Autocritica.Trim();
-
             var decisionCopia = new DecisionObra
             {
                 Titulo = d.Titulo.Trim(),
@@ -239,63 +553,203 @@ namespace CorazonPelican.Core.Memoria
             };
 
             ObraPortafolio obra;
-            if (!string.IsNullOrWhiteSpace(propuesta.ObraId)
-                && estado.Portafolio.FirstOrDefault(
-                    o => o is not null && string.Equals(o.ObraId, propuesta.ObraId.Trim(), StringComparison.Ordinal)) is { } existente)
-            {
-                existente.Formato = propuesta.Formato.Trim();
-                existente.Estado = estadoEfectivo;
-                existente.Decision = decisionCopia;
-                existente.Nota = d.Nota.Trim();
-                if (autocritica is not null)
-                {
-                    existente.Autocritica = autocritica;
-                }
-
-                if (!string.IsNullOrWhiteSpace(propuesta.Texto))
-                {
-                    existente.Texto = propuesta.Texto.Trim();
-                }
-
-                existente.Intentos = propuesta.Intentos ?? existente.Intentos;
-                existente.Precio = PrecioFijoPorFormato(propuesta.Formato);
-                existente.CreadoEn ??= new TiempoJuego { Dia = dia, Hora = hora };
-                if (string.IsNullOrWhiteSpace(existente.EscenaOrigen))
-                {
-                    existente.EscenaOrigen = pulso.Escena ?? string.Empty;
-                }
-
-                obra = existente;
-            }
-            else
+            if (accion == AccionesObra.Abrir)
             {
                 obra = new ObraPortafolio
                 {
                     ObraId = SiguienteIdObra(estado, perfil.Id),
                     Formato = propuesta.Formato.Trim(),
-                    Estado = estadoEfectivo,
+                    Estado = EstadosObra.EnCurso,
+                    Fase = FasesObra.Borrador,
                     Decision = decisionCopia,
-                    Nota = d.Nota.Trim(),
+                    Nota = decisionCopia.Nota,
                     Autocritica = autocritica,
-                    Texto = string.IsNullOrWhiteSpace(propuesta.Texto) ? null : propuesta.Texto.Trim(),
-                    Intentos = propuesta.Intentos ?? (esTexto ? 1 : 0),
+                    Plan = (propuesta.Plan ?? new List<PartePlanPropuesta>())
+                        .Select(p => new ParteObra { Id = p.Id.Trim(), Intencion = p.Intencion.Trim(), Estado = EstadosParteObra.Pendiente })
+                        .ToList(),
+                    Intentos = propuesta.Intentos ?? 0,
                     Precio = PrecioFijoPorFormato(propuesta.Formato),
                     EscenaOrigen = pulso.Escena ?? string.Empty,
                     CreadoEn = new TiempoJuego { Dia = dia, Hora = hora },
                 };
-
                 estado.Portafolio.Add(obra);
+                GestorCuaderno.ConsumirParaProyecto(estado);
+
+                var parteInicial = !string.IsNullOrWhiteSpace(propuesta.Parte)
+                    ? propuesta.Parte.Trim()
+                    : obra.Plan.FirstOrDefault()?.Id;
+                var hayMaterial = esTexto ? !string.IsNullOrWhiteSpace(propuesta.Texto) : !string.IsNullOrWhiteSpace(propuesta.InstruccionVisual);
+                if (hayMaterial)
+                {
+                    RegistrarSesion(obra, propuesta, accion, dia, parteInicial);
+                }
+
+                estado.AgregarEpisodio(dia, hora, TextosMotor.F("Has empezado a preparar «{0}».", obra.Decision.Titulo), 0.65);
+                EntrarEnReposoSiCompleta(estado, obra, dia, hora);
+                return obra;
             }
 
-            var (resumen, saliencia) = obra.Estado switch
+            obra = estado.Portafolio.First(o => o is not null && string.Equals(o.ObraId, propuesta.ObraId!.Trim(), StringComparison.Ordinal));
+            obra.Decision = decisionCopia;
+            obra.Nota = decisionCopia.Nota;
+            if (autocritica is not null)
             {
-                EstadosObra.Terminada => (TextosMotor.F("Has terminado tu {0} «{1}».", TextosMotor.T(obra.Formato), obra.Decision.Titulo), 0.78),
-                EstadosObra.Descartada => (TextosMotor.F("Has descartado el borrador de «{0}» tras revisarlo.", obra.Decision.Titulo), 0.55),
-                _ => (TextosMotor.F("Has empezado a preparar «{0}».", obra.Decision.Titulo), 0.65),
-            };
-            estado.AgregarEpisodio(dia, hora, resumen, saliencia);
+                obra.Autocritica = autocritica;
+            }
+
+            if (propuesta.Intentos is int intentos)
+            {
+                obra.Intentos = intentos;
+            }
+
+            obra.CreadoEn ??= new TiempoJuego { Dia = dia, Hora = hora };
+            switch (accion)
+            {
+                case AccionesObra.Trabajar:
+                    RegistrarSesion(obra, propuesta, accion, dia, propuesta.Parte?.Trim());
+                    estado.AgregarEpisodio(dia, hora, TextosMotor.F("Has trabajado en «{0}».", obra.Decision.Titulo), 0.6);
+                    EntrarEnReposoSiCompleta(estado, obra, dia, hora);
+                    break;
+
+                case AccionesObra.Revisar:
+                    RegistrarSesion(obra, propuesta, accion, dia, parte: null);
+                    obra.Fase = FasesObra.Revision;
+                    obra.Revisiones++;
+                    foreach (var parte in obra.Plan ?? new List<ParteObra>())
+                    {
+                        parte.Estado = EstadosParteObra.Revisada;
+                    }
+
+                    var cambios = (propuesta.Cambios ?? new List<string>()).Select(c => c.Trim()).Where(c => c.Length > 0).ToList();
+                    obra.Autocritica = autocritica ?? string.Join("; ", cambios);
+                    estado.AgregarEpisodio(
+                        dia,
+                        hora,
+                        TextosMotor.F("Has revisado «{0}»: {1}.", obra.Decision.Titulo, cambios.FirstOrDefault() ?? string.Empty),
+                        0.62);
+                    break;
+
+                case AccionesObra.Cerrar:
+                    if (esTexto)
+                    {
+                        if (!string.IsNullOrWhiteSpace(propuesta.Texto)
+                            && !string.Equals(propuesta.Texto.Trim(), obra.Texto, StringComparison.Ordinal))
+                        {
+                            obra.Texto = propuesta.Texto.Trim();
+                            AgregarVersion(obra, dia, accion, obra.Texto);
+                        }
+
+                        obra.Estado = EstadosObra.Terminada;
+                        obra.Fase = null;
+                        obra.NotaProximaSesion = null;
+                        estado.AgregarEpisodio(
+                            dia,
+                            hora,
+                            TextosMotor.F("Has terminado tu {0} «{1}».", TextosMotor.T(obra.Formato), obra.Decision.Titulo),
+                            0.78);
+                    }
+                    else
+                    {
+                        obra.Fase = FasesObra.Cierre;
+                        obra.NotaProximaSesion = null;
+                        if (!string.IsNullOrWhiteSpace(propuesta.InstruccionVisual))
+                        {
+                            AgregarInstruccion(obra, propuesta.InstruccionVisual.Trim());
+                        }
+
+                        estado.AgregarEpisodio(
+                            dia,
+                            hora,
+                            TextosMotor.F("Has dado por resuelta la composición de «{0}»; falta pintarla.", obra.Decision.Titulo),
+                            0.7);
+                    }
+
+                    break;
+
+                case AccionesObra.Abandonar:
+                    obra.Estado = EstadosObra.Descartada;
+                    obra.Fase = null;
+                    obra.NotaProximaSesion = null;
+                    GestorCuaderno.Devolver(estado, $"{obra.Decision.Titulo}: {obra.Decision.Tema}", dia);
+                    estado.AgregarEpisodio(
+                        dia,
+                        hora,
+                        TextosMotor.F("Has descartado el borrador de «{0}» tras revisarlo.", obra.Decision.Titulo),
+                        0.55);
+                    break;
+            }
 
             return obra;
+        }
+
+        private static void RegistrarSesion(ObraPortafolio obra, ObraPropuesta propuesta, string accion, int dia, string? parte)
+        {
+            if (EsFormatoTexto(obra.Formato) && !string.IsNullOrWhiteSpace(propuesta.Texto))
+            {
+                obra.Texto = propuesta.Texto.Trim();
+                AgregarVersion(obra, dia, accion, obra.Texto);
+            }
+
+            if (!string.IsNullOrWhiteSpace(propuesta.InstruccionVisual))
+            {
+                var instruccion = propuesta.InstruccionVisual.Trim();
+                AgregarInstruccion(obra, string.IsNullOrWhiteSpace(parte) ? instruccion : $"{parte}: {instruccion}");
+                if (!EsFormatoTexto(obra.Formato))
+                {
+                    AgregarVersion(obra, dia, accion, instruccion);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(parte)
+                && obra.Plan?.FirstOrDefault(p => string.Equals(p.Id, parte, StringComparison.Ordinal)) is { } parteObra
+                && parteObra.Estado == EstadosParteObra.Pendiente)
+            {
+                parteObra.Estado = EstadosParteObra.Borrador;
+            }
+
+            obra.NotaProximaSesion = string.IsNullOrWhiteSpace(propuesta.NotaProximaSesion)
+                ? null
+                : propuesta.NotaProximaSesion.Trim();
+            obra.Sesiones++;
+            obra.UltimaSesionDia = dia;
+        }
+
+        private static void EntrarEnReposoSiCompleta(EstadoPersonaje estado, ObraPortafolio obra, int dia, int hora)
+        {
+            if (obra.Fase != FasesObra.Borrador
+                || obra.Plan is not { Count: > 0 } plan
+                || plan.Any(p => p.Estado == EstadosParteObra.Pendiente))
+            {
+                return;
+            }
+
+            obra.Fase = FasesObra.Reposo;
+            obra.ReposoHasta = dia + DiasReposo(obra.Formato);
+            estado.AgregarEpisodio(
+                dia,
+                hora,
+                TextosMotor.F("Has completado el borrador de «{0}» y lo dejas reposar unos días.", obra.Decision?.Titulo ?? obra.ObraId),
+                0.66);
+        }
+
+        private static void AgregarVersion(ObraPortafolio obra, int dia, string accion, string texto)
+        {
+            obra.Versiones ??= new List<VersionObra>();
+            obra.Versiones.Add(new VersionObra { Dia = dia, Accion = accion, Texto = texto });
+            if (obra.Versiones.Count > MaxVersiones)
+            {
+                obra.Versiones.RemoveRange(0, obra.Versiones.Count - MaxVersiones);
+            }
+        }
+
+        private static void AgregarInstruccion(ObraPortafolio obra, string instruccion)
+        {
+            obra.InstruccionesVisuales ??= new List<string>();
+            obra.InstruccionesVisuales.Add(instruccion);
+            if (obra.InstruccionesVisuales.Count > 12)
+            {
+                obra.InstruccionesVisuales.RemoveRange(0, obra.InstruccionesVisuales.Count - 12);
+            }
         }
 
         public static List<ObraCitable> ProyectarObrasCitables(EstadoPersonaje estado)
@@ -327,6 +781,10 @@ namespace CorazonPelican.Core.Memoria
                 var prosa = string.IsNullOrWhiteSpace(obra.Formato)
                     ? titulo
                     : $"{obra.Formato}: {titulo}";
+                if (obra.EsProyectoActivo())
+                {
+                    prosa = $"{prosa} ({obra.Fase})";
+                }
 
                 resultado.Add(new ObraCitable
                 {
@@ -431,6 +889,11 @@ namespace CorazonPelican.Core.Memoria
                 return ResultadoSpriteObra.Rechazo("obra_descartada");
             }
 
+            if (!string.IsNullOrWhiteSpace(obra.Fase) && obra.Fase != FasesObra.Cierre)
+            {
+                return ResultadoSpriteObra.Rechazo("obra_sin_cerrar");
+            }
+
             var hashNormalizado = !string.IsNullOrWhiteSpace(hashContenido)
                 ? hashContenido.Trim().ToLowerInvariant()
                 : CalcularSha256Hex(bytesPng);
@@ -460,7 +923,9 @@ namespace CorazonPelican.Core.Memoria
 
             obra.PngBase64 = Convert.ToBase64String(bytesPng);
             obra.HashSprite = hashNormalizado;
+            var faseAnterior = obra.Fase;
             obra.Estado = EstadosObra.Terminada;
+            obra.Fase = null;
 
             var limiteBytes = Math.Max(1, tamanoMaxMemoriaKb) * 1024L;
             if (Consolidacion.MedirTamanoBytes(estado) > limiteBytes)
@@ -468,6 +933,7 @@ namespace CorazonPelican.Core.Memoria
                 obra.PngBase64 = pngAnterior;
                 obra.HashSprite = hashAnterior;
                 obra.Estado = estadoAnterior;
+                obra.Fase = faseAnterior;
                 return ResultadoSpriteObra.Rechazo("memoria_llena");
             }
 
@@ -522,18 +988,6 @@ namespace CorazonPelican.Core.Memoria
             using var sha = System.Security.Cryptography.SHA256.Create();
             var hash = sha.ComputeHash(bytes);
             return Convert.ToHexString(hash).ToLowerInvariant();
-        }
-
-        private static string ResolverEstadoInicial(ObraPropuesta propuesta)
-        {
-            if (!string.IsNullOrWhiteSpace(propuesta.Estado))
-            {
-                return propuesta.Estado;
-            }
-
-            return EsFormatoTexto(propuesta.Formato) && !string.IsNullOrWhiteSpace(propuesta.Texto)
-                ? EstadosObra.Terminada
-                : EstadosObra.EnCurso;
         }
     }
 

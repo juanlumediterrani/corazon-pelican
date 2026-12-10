@@ -102,5 +102,10 @@
   "enfado": "anger",
   "tristeza": "sadness",
   "corazon": "affection",
-  "pensativa": "thoughtfulness"
+  "pensativa": "thoughtfulness",
+  "Has apuntado en tu cuaderno: {0}": "You noted in your notebook: {0}",
+  "Has trabajado en «{0}».": "You worked on “{0}”.",
+  "Has revisado «{0}»: {1}.": "You revised “{0}”: {1}.",
+  "Has dado por resuelta la composición de «{0}»; falta pintarla.": "You settled the composition of “{0}”; it only needs painting now.",
+  "Has completado el borrador de «{0}» y lo dejas reposar unos días.": "You finished the draft of “{0}” and are letting it rest for a few days."
 }

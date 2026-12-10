@@ -1,8 +1,10 @@
 {
-  "pensamiento": "Esta cadencia del mar pide unos versos cortos antes de que cambie la marea.",
+  "pensamiento": "Tras dos días de reposo y una revisión, el poema del muelle ya dice lo que quería.",
   "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
   "basada_en": 1080,
   "obra": {
+    "accion": "cerrar",
+    "obra_id": "elliott-0003",
     "formato": "poema",
     "decision": {
       "titulo": "Marea en el muelle",
@@ -12,7 +14,6 @@
       "nota": "cerrado con economía tras ajustar el verso final"
     },
     "texto": "Sobre los pilotes viejos\nrespira despacio el mar;\nguarda la sal en su pulso\nlo que el viento no dirá.",
-    "estado": "terminada",
     "intentos": 1
   }
 }

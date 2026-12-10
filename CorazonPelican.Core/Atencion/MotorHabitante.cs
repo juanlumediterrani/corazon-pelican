@@ -1227,14 +1227,28 @@ namespace CorazonPelican.Core.Atencion
                 }
             }
 
+            var diaObra = pulso.TiempoJuego?.Dia is > 0 ? pulso.TiempoJuego.Dia : (this.UltimaObservacion?.Dia ?? 1);
             if (respuesta.Obra is not null)
             {
-                var diaObra = pulso.TiempoJuego?.Dia is > 0 ? pulso.TiempoJuego.Dia : (this.UltimaObservacion?.Dia ?? 1);
                 var errorObra = GestorPortafolio.ValidarPropuesta(respuesta.Obra, this.Perfil, this.Estado, diaObra);
                 if (errorObra is not null)
                 {
                     motivos.Add(errorObra);
                 }
+            }
+
+            if (respuesta.Semillas is not null)
+            {
+                var errorSemillas = GestorCuaderno.Validar(respuesta.Semillas, this.Estado, diaObra);
+                if (errorSemillas is not null)
+                {
+                    motivos.Add(errorSemillas);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(respuesta.TallaNota) && respuesta.Talla is null)
+            {
+                motivos.Add(new MotivoRechazo("talla_nota_sin_talla", "talla_nota", "la intención de talla acompaña a una elección en talla"));
             }
 
             var obsVigente = this.UltimaObservacion ?? CrearObservacionDesdePulso(pulso);
@@ -1411,6 +1425,11 @@ namespace CorazonPelican.Core.Atencion
                 }
             }
 
+            if (respuesta.Semillas is { Count: > 0 })
+            {
+                GestorCuaderno.Anotar(this.Estado, respuesta.Semillas, diaMenciones, obsVigente.Hora);
+            }
+
             string? obraCreadaId = null;
             if (respuesta.Obra is not null)
             {
@@ -1429,7 +1448,7 @@ namespace CorazonPelican.Core.Atencion
                 }
                 else
                 {
-                    this.Talla.Elegir(respuesta.Talla, diaMenciones);
+                    this.Talla.Elegir(respuesta.Talla, diaMenciones, respuesta.TallaNota);
                 }
 
                 this.ultimoPulsoTalla = pulso.Id;
@@ -1940,12 +1959,34 @@ namespace CorazonPelican.Core.Atencion
             if (this.Perfil.FormatosObra.Count > 0)
             {
                 pulso.Hechos["formatos_obra"] = JsonSerializer.SerializeToElement(this.Perfil.FormatosObra);
+                pulso.Hechos["acciones_obra"] = JsonSerializer.SerializeToElement(
+                    GestorPortafolio.AccionesPermitidas(this.Estado, this.Perfil, diaPulso));
+                if (GestorPortafolio.ProyectarObraEnTaller(this.Estado) is { } enTaller)
+                {
+                    pulso.Hechos["obra_en_taller"] = JsonSerializer.SerializeToElement(enTaller);
+                }
+            }
+
+            if (this.Perfil.FormatosObra.Count > 0 || this.Perfil.MesaTalla != null)
+            {
+                var semillas = GestorCuaderno.Recientes(this.Estado);
+                if (semillas.Count > 0)
+                {
+                    pulso.Hechos["cuaderno"] = JsonSerializer.SerializeToElement(semillas);
+                }
             }
 
             if (this.Perfil.MesaTalla != null)
             {
                 if (this.Estado.Escultura is { } pieza)
-                    pulso.Hechos["pieza_en_mesa"] = JsonSerializer.SerializeToElement(new { id = pieza.Id, motivo = pieza.Motivo, etapa = SesionTalla.Etapas[pieza.Etapa] });
+                    pulso.Hechos["pieza_en_mesa"] = JsonSerializer.SerializeToElement(new PiezaEnMesaPulso
+                    {
+                        Id = pieza.Id,
+                        Motivo = pieza.Motivo,
+                        Etapa = SesionTalla.Etapas[pieza.Etapa],
+                        Inspiracion = string.IsNullOrWhiteSpace(pieza.Inspiracion) ? null : pieza.Inspiracion,
+                        Intenciones = pieza.Intenciones is { Count: > 0 } ints ? ints : null,
+                    });
                 var opciones = SesionTalla.Opciones(this.Estado.Escultura, diaPulso);
                 if (opciones.Length > 0 && motivoPulso != Motivos.Interlocucion)
                     pulso.Hechos["opciones_talla"] = JsonSerializer.SerializeToElement(opciones);

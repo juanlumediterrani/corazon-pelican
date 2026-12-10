@@ -26,7 +26,37 @@
       "properties": {
         "opciones_talla": { "type": "array", "uniqueItems": true, "items": { "enum": ["ola", "hoja", "arco", "pausar"] } },
         "pieza_en_mesa": { "type": "object", "required": ["id", "motivo", "etapa"], "additionalProperties": false,
-          "properties": { "id": { "type": "string" }, "motivo": { "enum": ["ola", "hoja", "arco"] }, "etapa": { "enum": ["bloque", "desbaste", "acabado"] } } },
+          "properties": { "id": { "type": "string" }, "motivo": { "enum": ["ola", "hoja", "arco"] }, "etapa": { "enum": ["bloque", "desbaste", "acabado"] },
+            "inspiracion": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "intenciones": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/prosa" } } } },
+        "cuaderno": {
+          "description": "Semillas sin usar del cuaderno del artista, más recientes al final (ADR-0009).",
+          "type": "array", "items": { "$ref": "comun.schema.json#/$defs/semillaCuaderno" }
+        },
+        "acciones_obra": {
+          "description": "Pasos del proceso de obra que el motor aceptaría hoy (ADR-0009).",
+          "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/accionObra" }
+        },
+        "obra_en_taller": {
+          "description": "Proyecto de obra activo: plan, fase, texto acumulado e instrucciones (ADR-0009).",
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "comun.schema.json#/$defs/idObra" },
+            "formato": { "$ref": "comun.schema.json#/$defs/formatoObra" },
+            "titulo": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "tema": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "fase": { "$ref": "comun.schema.json#/$defs/faseObra" },
+            "plan": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/parteObra" } },
+            "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "instrucciones_visuales": { "type": "array", "items": { "$ref": "comun.schema.json#/$defs/prosa" } },
+            "nota_proxima_sesion": { "$ref": "comun.schema.json#/$defs/prosa" },
+            "reposo_hasta": { "type": "integer", "minimum": 1 },
+            "sesiones": { "type": "integer", "minimum": 0 },
+            "revisiones": { "type": "integer", "minimum": 0 },
+            "max_revisiones": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["id", "formato", "titulo", "fase", "plan", "sesiones", "revisiones"], "additionalProperties": false
+        },
         "formatos_obra": { "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/formatoObra" } },
         "regalo_recibido": {
           "type": "object",

@@ -210,4 +210,39 @@ public class TallaMesaTests
         Assert.Contains(estado.Diario, e => e.ResumenProsa.Contains("arco", StringComparison.Ordinal));
         Assert.Contains("ola", SesionTalla.Opciones(estado.Escultura, 72));
     }
+
+    [Fact]
+    public void Cada_etapa_guarda_su_intencion_y_la_pieza_nace_de_una_semilla_del_cuaderno_ADR0009()
+    {
+        var sesion = new SesionTalla();
+        var estado = new EstadoPersonaje
+        {
+            Cuaderno = new List<SemillaCuaderno>
+            {
+                new() { Dia = 1, Texto = "el agua del lago rompe en curvas lentas" },
+            },
+        };
+
+        sesion.Elegir("ola", 2, "buscar la curva que vi en el lago");
+        sesion.Observar(estado, 2, 900, 16);
+        Assert.True(sesion.Observar(estado, 2, 900, 17));
+        Assert.Equal("el agua del lago rompe en curvas lentas", estado.Escultura!.Inspiracion);
+        Assert.Empty(estado.Cuaderno);
+
+        sesion.Elegir("ola", 3, "la cresta quedó rígida: rebajarla");
+        sesion.Observar(estado, 3, 900, 16);
+        Assert.True(sesion.Observar(estado, 3, 900, 17));
+
+        sesion.Elegir("ola", 4);
+        sesion.Observar(estado, 4, 900, 16);
+        Assert.True(sesion.Observar(estado, 4, 900, 17));
+
+        Assert.Equal(
+            new[] { "bloque: buscar la curva que vi en el lago", "desbaste: la cresta quedó rígida: rebajarla" },
+            estado.Escultura.Intenciones);
+
+        var copia = JsonConvert.DeserializeObject<EstadoPersonaje>(JsonConvert.SerializeObject(estado))!;
+        Assert.Equal(estado.Escultura.Intenciones, copia.Escultura!.Intenciones);
+        Assert.Equal(estado.Escultura.Inspiracion, copia.Escultura.Inspiracion);
+    }
 }

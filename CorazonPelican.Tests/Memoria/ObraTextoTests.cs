@@ -10,8 +10,9 @@ using Newtonsoft.Json;
 namespace CorazonPelican.Tests.Memoria;
 
 /// <summary>
-/// Pruebas de CP-410: Elliott, obras en texto (<c>apunte</c>, <c>poema</c>, <c>manuscrito</c>),
-/// persistencia ligada a la partida (R-10), venta a precio fijo (P-13) y autocrítica / menciones (R-15).
+/// Pruebas de CP-410 y CP-415: Elliott, obras en texto creadas por fases (cuaderno, borrador por partes,
+/// reposo, revisión y cierre, ADR-0009), persistencia ligada a la partida (R-10), venta a precio fijo (P-13)
+/// y menciones ancladas (R-15).
 /// </summary>
 public class ObraTextoTests
 {
@@ -45,115 +46,133 @@ public class ObraTextoTests
             Entidades: entidades);
     }
 
+    private long reloj = 1_000;
+
+    private static DecisionObra Decision(string titulo, string tema = "el mar al atardecer")
+        => new()
+        {
+            Titulo = titulo,
+            Tema = tema,
+            Composicion = "dos estrofas breves",
+            Paleta = "sal, ámbar y espuma",
+            Nota = "que el ritmo baje como la marea",
+        };
+
+    private static List<PartePlanPropuesta> Plan(params string[] ids)
+        => ids.Select(id => new PartePlanPropuesta { Id = id, Intencion = $"la parte {id} junto al mar" }).ToList();
+
+    private static void SembrarCuaderno(EstadoPersonaje estado, int dia, int cuantas = 2)
+    {
+        estado.Cuaderno ??= new List<SemillaCuaderno>();
+        for (var i = 0; i < cuantas; i++)
+        {
+            estado.Cuaderno.Add(new SemillaCuaderno { Dia = dia, Texto = $"la espuma del mar deja una línea blanca {estado.Cuaderno.Count}" });
+        }
+    }
+
+    private (Pulso Pulso, Resultado Resultado) Responder(
+        MotorHabitante motor,
+        int dia,
+        ObraPropuesta? obra = null,
+        List<string>? semillas = null)
+    {
+        var emitido = motor.ForzarPulso(ObservacionPlaya(dia, 900), ahoraMs: this.reloj += 1_000);
+        Assert.True(emitido.Emitido, emitido.MotivoRechazo);
+        var pulso = emitido.Pulso!;
+        var resultado = motor.AplicarRespuesta(pulso, new Respuesta
+        {
+            BasadaEn = pulso.Id,
+            Epoca = pulso.Epoca,
+            Pensamiento = "Vuelvo a lo que tengo entre manos junto al mar.",
+            Obra = obra,
+            Semillas = semillas,
+        });
+        return (pulso, resultado);
+    }
+
+    private static string[] AccionesOfrecidas(Pulso pulso)
+        => pulso.Hechos.TryGetValue("acciones_obra", out var elem)
+            ? elem.EnumerateArray().Select(e => e.GetString()!).ToArray()
+            : Array.Empty<string>();
+
     [Fact]
-    public void Elliott_decide_obra_texto_persiste_al_guardar_cargar_y_desaparece_si_no_se_guarda()
+    public void Elliott_abre_un_poema_y_su_proceso_persiste_al_guardar_cargar_y_desaparece_si_no_se_guarda()
     {
         var perfil = CargarPerfil("elliott");
         var plantillas = CargarPlantillas("elliott");
         var partida = new EstadoPartida();
         var estado = partida.ObtenerOIniciar(perfil.Id);
         var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "ep-elliott-01" };
+        SembrarCuaderno(estado, 67);
 
-        var obs = ObservacionPlaya();
-        var emitido = motor.ForzarPulso(obs, ahoraMs: 1_000);
-        Assert.True(emitido.Emitido, emitido.MotivoRechazo);
-        var pulso = emitido.Pulso!;
-
-        Assert.True(pulso.Hechos.TryGetValue("formatos_obra", out var elemFormatos));
-        var formatosEnPulso = elemFormatos.EnumerateArray().Select(e => e.GetString()).ToArray();
-        Assert.Equal(new[] { "apunte", "poema", "manuscrito" }, formatosEnPulso);
-
-        const string poemaTexto = "En el mar frente a la orilla,\ncada ola escribe calma.";
-        var respuesta = new Respuesta
+        const string primeraEstrofa = "En el mar frente a la orilla,\ncada ola escribe calma.";
+        var (pulso, resultado) = this.Responder(motor, 68, new ObraPropuesta
         {
-            BasadaEn = pulso.Id,
-            Epoca = pulso.Epoca,
-            Pensamiento = "La luz sobre el mar pide un poema breve.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "poema",
-                Decision = new DecisionObra
-                {
-                    Titulo = "Espuma en el mar",
-                    Tema = "el mar al atardecer",
-                    Composicion = "dos versos breves",
-                    Paleta = "sal, ámbar y espuma",
-                    Nota = "verso sereno junto al mar",
-                },
-                Texto = poemaTexto,
-                Estado = EstadosObra.Terminada,
-                Intentos = 2,
-            },
-        };
-
-        var resultado = motor.AplicarRespuesta(pulso, respuesta);
+            Accion = AccionesObra.Abrir,
+            Formato = "poema",
+            Decision = Decision("Espuma en el mar"),
+            Plan = Plan("orilla", "espuma"),
+            Parte = "orilla",
+            Texto = primeraEstrofa,
+            NotaProximaSesion = "mañana la espuma",
+            Intentos = 1,
+        });
         Assert.Equal(Resultado.Aceptada, resultado.Estado);
+        Assert.Equal(new[] { "apunte", "poema", "manuscrito" }, pulso.Hechos["formatos_obra"].EnumerateArray().Select(e => e.GetString()).ToArray());
 
         var obra = Assert.Single(estado.Portafolio);
         Assert.Equal("elliott-0001", obra.ObraId);
-        Assert.Equal("poema", obra.Formato);
-        Assert.Equal(EstadosObra.Terminada, obra.Estado);
-        Assert.Equal(2, obra.Intentos);
+        Assert.Equal(EstadosObra.EnCurso, obra.Estado);
+        Assert.Equal(FasesObra.Borrador, obra.Fase);
         Assert.Equal(240, obra.Precio);
-        Assert.Equal(poemaTexto, obra.Texto);
-        Assert.Equal("Espuma en el mar", obra.Decision!.Titulo);
+        Assert.Equal(primeraEstrofa, obra.Texto);
+        Assert.Equal(new[] { EstadosParteObra.Borrador, EstadosParteObra.Pendiente }, obra.Plan!.Select(p => p.Estado).ToArray());
+        Assert.Single(obra.Versiones!);
+        Assert.Equal(1, obra.Sesiones);
+        Assert.Equal("mañana la espuma", obra.NotaProximaSesion);
+        Assert.Empty(estado.Cuaderno!);
         Assert.Contains(estado.Diario, e => e.ResumenProsa.Contains("Espuma en el mar", StringComparison.Ordinal));
 
-        var lectura = GestorPortafolio.FormatearLecturaObraTexto(obra, perfil.Npc);
-        Assert.Contains("«Espuma en el mar» (poema — Elliott)", lectura);
-        Assert.Contains(poemaTexto, lectura);
+        // El siguiente pulso del mismo día expone el taller y ya no ofrece otra sesión hoy.
+        var segundo = motor.ForzarPulso(ObservacionPlaya(68, 1000), ahoraMs: this.reloj += 1_000).Pulso!;
+        var enTaller = segundo.Hechos["obra_en_taller"];
+        Assert.Equal("elliott-0001", enTaller.GetProperty("id").GetString());
+        Assert.Equal(FasesObra.Borrador, enTaller.GetProperty("fase").GetString());
+        Assert.Equal(primeraEstrofa, enTaller.GetProperty("texto").GetString());
+        Assert.Equal("mañana la espuma", enTaller.GetProperty("nota_proxima_sesion").GetString());
+        Assert.Equal(new[] { AccionesObra.Abandonar }, AccionesOfrecidas(segundo));
+        var citable = Assert.Single(segundo.Obras!);
+        Assert.Equal(EstadosObra.EnCurso, citable.Estado);
+        Assert.Contains("(borrador)", citable.Prosa, StringComparison.Ordinal);
 
-        var cartaMail = GestorPortafolio.FormatearCartaMail(obra, perfil.Npc);
-        Assert.Contains("En el mar frente a la orilla,^cada ola escribe calma.", cartaMail);
-        Assert.EndsWith("[#]Espuma en el mar", cartaMail);
-
-        // El siguiente pulso proyecta la obra citable al portafolio del pulso.
-        var segundo = motor.ForzarPulso(obs, ahoraMs: 2_000);
-        Assert.True(segundo.Emitido, segundo.MotivoRechazo);
-        var obraPulso = Assert.Single(segundo.Pulso!.Obras!);
-        Assert.Equal("elliott-0001", obraPulso.Id);
-        Assert.Equal(EstadosObra.Terminada, obraPulso.Estado);
-
-        // Checkpoint persistido con Newtonsoft y validado por GestorPersistenciaPartida (R-10).
         var gestor = new GestorPersistenciaPartida();
         Assert.True(gestor.Cargar("DEV", () => partida).Exito);
         string? checkpoint = null;
         Assert.True(gestor.Guardar(e => checkpoint = JsonConvert.SerializeObject(e)).Guardado);
-        Assert.False(string.IsNullOrWhiteSpace(checkpoint));
 
-        // Otra obra creada después de guardar desaparece si se recarga sin volver a guardar.
-        var respuestaSinGuardar = new Respuesta
+        // La sesión del día siguiente, sin guardar, desaparece al recargar.
+        var (_, resTrabajo) = this.Responder(motor, 69, new ObraPropuesta
         {
-            BasadaEn = segundo.Pulso.Id,
-            Epoca = segundo.Pulso.Epoca,
-            Pensamiento = "Un apunte rápido antes de caer la luz.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "apunte",
-                Decision = new DecisionObra
-                {
-                    Titulo = "Cadencia en el mar",
-                    Tema = "el ritmo del mar",
-                    Composicion = "nota de tres líneas",
-                    Paleta = "tinta azul",
-                    Nota = "bajo la luz del mar",
-                },
-                Texto = "Sobre el mar cae la luz en silencio.",
-                Intentos = 1,
-            },
-        };
-        Assert.Equal(Resultado.Aceptada, motor.AplicarRespuesta(segundo.Pulso, respuestaSinGuardar).Estado);
-        Assert.Equal(2, estado.Portafolio.Count);
+            Accion = AccionesObra.Trabajar,
+            ObraId = "elliott-0001",
+            Formato = "poema",
+            Decision = Decision("Espuma en el mar"),
+            Parte = "espuma",
+            Texto = primeraEstrofa + "\n\nLa espuma del mar se borra\nantes de que llegue el sol.",
+            Intentos = 1,
+        });
+        Assert.Equal(Resultado.Aceptada, resTrabajo.Estado);
+        Assert.Equal(FasesObra.Reposo, obra.Fase);
 
         var recargado = gestor.Cargar("DEV", () => JsonConvert.DeserializeObject<EstadoPartida>(checkpoint!));
         Assert.True(recargado.Exito);
-        var estadoRecargado = recargado.Estado.ObtenerSiExiste(perfil.Id)!;
-        var unicaPersistida = Assert.Single(estadoRecargado.Portafolio);
-        Assert.Equal("elliott-0001", unicaPersistida.ObraId);
-        Assert.Equal("poema", unicaPersistida.Formato);
-        Assert.Equal(poemaTexto, unicaPersistida.Texto);
-        Assert.Equal(2, unicaPersistida.Intentos);
-        Assert.Equal(240, unicaPersistida.Precio);
+        var persistida = Assert.Single(recargado.Estado.ObtenerSiExiste(perfil.Id)!.Portafolio);
+        Assert.Equal(FasesObra.Borrador, persistida.Fase);
+        Assert.Equal(primeraEstrofa, persistida.Texto);
+        Assert.Equal(2, persistida.Plan!.Count);
+        Assert.Single(persistida.Versiones!);
+        Assert.Equal(68, persistida.UltimaSesionDia);
+        Assert.Equal("mañana la espuma", persistida.NotaProximaSesion);
     }
 
     [Fact]
@@ -331,36 +350,24 @@ public class ObraTextoTests
         Assert.Contains(entregas, e => e == (TiposActo.Regala, "elliott-0002", "farmer:1"));
     }
 
+
     [Fact]
     public void Formato_ajeno_al_perfil_exceso_de_intentos_o_mencion_no_anclada_se_rechazan()
     {
         var perfilElliott = CargarPerfil("elliott");
         var plantillasElliott = CargarPlantillas("elliott");
         var estadoElliott = new EstadoPersonaje();
+        SembrarCuaderno(estadoElliott, 67);
         var motorElliott = new MotorHabitante(perfilElliott, plantillasElliott, estadoElliott) { Epoca = "ep-elliott-03" };
-        var obs = ObservacionPlaya();
-        var pulsoElliott = motorElliott.ForzarPulso(obs, ahoraMs: 1_000).Pulso!;
 
         // 1. Formato pictórico ajeno a Elliott.
-        var respFormatoAjeno = new Respuesta
+        var (_, resFormatoAjeno) = this.Responder(motorElliott, 68, new ObraPropuesta
         {
-            BasadaEn = pulsoElliott.Id,
-            Epoca = pulsoElliott.Epoca,
-            Pensamiento = "Un lienzo pequeño de la orilla.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "cuadro_pequeno",
-                Decision = new DecisionObra
-                {
-                    Titulo = "Lienzo marino",
-                    Tema = "el mar",
-                    Composicion = "horizonte abierto",
-                    Paleta = "azul y sal",
-                    Nota = "solo pictórico",
-                },
-            },
-        };
-        var resFormatoAjeno = motorElliott.AplicarRespuesta(pulsoElliott, respFormatoAjeno);
+            Accion = AccionesObra.Abrir,
+            Formato = "cuadro_pequeno",
+            Decision = Decision("Lienzo marino"),
+            Plan = Plan("horizonte"),
+        });
         Assert.Equal(Resultado.Rechazada, resFormatoAjeno.Estado);
         Assert.Contains(resFormatoAjeno.Motivos!, m => m.Codigo == "formato_no_permitido" && m.Campo == "obra.formato");
 
@@ -379,237 +386,345 @@ public class ObraTextoTests
                 Pensamiento = "Un poema sobre el agua.",
                 Obra = new ObraPropuesta
                 {
+                    Accion = AccionesObra.Abrir,
                     Formato = "poema",
-                    Decision = new DecisionObra
-                    {
-                        Titulo = "Lago en calma",
-                        Tema = "agua",
-                        Composicion = "cuatro versos",
-                        Paleta = "tinta",
-                        Nota = "fuera de su repertorio",
-                    },
+                    Decision = Decision("Lago en calma", "agua"),
+                    Plan = Plan("agua"),
                     Texto = "El agua refleja la tarde.",
-                    Intentos = 1,
                 },
             });
         Assert.Equal(Resultado.Rechazada, resPoemaEnLeah.Estado);
         Assert.Contains(resPoemaEnLeah.Motivos!, m => m.Codigo == "formato_no_permitido" && m.Campo == "obra.formato");
 
         // 3. Exceso de intentos (> 2).
-        var resIntentosExcesivos = motorElliott.AplicarRespuesta(
-            pulsoElliott,
-            new Respuesta
-            {
-                BasadaEn = pulsoElliott.Id,
-                Epoca = pulsoElliott.Epoca,
-                Pensamiento = "Intento tras tres vueltas.",
-                Obra = new ObraPropuesta
-                {
-                    Formato = "poema",
-                    Decision = new DecisionObra
-                    {
-                        Titulo = "Verso largo",
-                        Tema = "el mar",
-                        Composicion = "dos líneas",
-                        Paleta = "tinta seca",
-                        Nota = "exceso de intentos",
-                    },
-                    Texto = "Sobre el mar calla la tarde.",
-                    Intentos = 3,
-                },
-            });
+        var (_, resIntentosExcesivos) = this.Responder(motorElliott, 68, new ObraPropuesta
+        {
+            Accion = AccionesObra.Abrir,
+            Formato = "poema",
+            Decision = Decision("Verso largo"),
+            Plan = Plan("verso"),
+            Texto = "Sobre el mar calla la tarde.",
+            Intentos = 3,
+        });
         Assert.Equal(Resultado.Rechazada, resIntentosExcesivos.Estado);
         Assert.Contains(resIntentosExcesivos.Motivos!, m => m.Codigo == "intentos_invalidos" && m.Campo == "obra.intentos");
 
-        // 4. Mención no anclada dentro de obra.texto (R-15).
-        var resMencionNoAnclada = motorElliott.AplicarRespuesta(
-            pulsoElliott,
-            new Respuesta
+        // 4. Mención no anclada dentro de obra.texto y de una semilla (R-15).
+        var (_, resMencionNoAnclada) = this.Responder(
+            motorElliott,
+            68,
+            new ObraPropuesta
             {
-                BasadaEn = pulsoElliott.Id,
-                Epoca = pulsoElliott.Epoca,
-                Pensamiento = "Cito la escena sin inventar nombres en voz alta.",
-                Obra = new ObraPropuesta
-                {
-                    Formato = "manuscrito",
-                    Decision = new DecisionObra
-                    {
-                        Titulo = "Cuaderno de sal",
-                        Tema = "la espera",
-                        Composicion = "nota breve",
-                        Paleta = "sepia",
-                        Nota = "sobre el mar",
-                    },
-                    Texto = "Caminaba junto a Sebastián mirando el mar tranquilo.",
-                    Intentos = 1,
-                },
+                Accion = AccionesObra.Abrir,
+                Formato = "manuscrito",
+                Decision = Decision("Cuaderno de sal", "la espera"),
+                Plan = Plan("espera", "regreso"),
+                Parte = "espera",
+                Texto = "Caminaba junto a Sebastián mirando el mar tranquilo.",
+                Intentos = 1,
             });
         Assert.Equal(Resultado.Rechazada, resMencionNoAnclada.Estado);
         Assert.Contains(resMencionNoAnclada.Motivos!, m => m.Codigo == "mencion_no_anclada" && m.Campo == "obra.texto");
+
+        var (_, resSemillaNoAnclada) = this.Responder(motorElliott, 68, semillas: new List<string> { "Miraba el mar junto a Sebastián." });
+        Assert.Contains(resSemillaNoAnclada.Motivos!, m => m.Codigo == "mencion_no_anclada" && m.Campo == "semillas[0]");
+
+        // 5. Sin accion no hay obra.
+        var (_, resSinAccion) = this.Responder(motorElliott, 68, new ObraPropuesta
+        {
+            Formato = "poema",
+            Decision = Decision("Sin paso"),
+            Texto = "El mar.",
+        });
+        Assert.Contains(resSinAccion.Motivos!, m => m.Codigo == "accion_obra_invalida");
 
         Assert.Empty(estadoElliott.Portafolio);
     }
 
     [Fact]
-    public void Continuacion_por_obra_id_cupo_diario_titulo_duplicado_y_autocritica_separada_CP414()
+    public void Poema_recorre_cuaderno_borrador_reposo_revision_y_cierre_con_un_solo_obra_id_ADR0009()
     {
         var perfil = CargarPerfil("elliott");
-        var plantillas = CargarPlantillas("elliott");
         var estado = new EstadoPersonaje();
-        var motor = new MotorHabitante(perfil, plantillas, estado) { Epoca = "ep-elliott-cp414" };
-        var obs = ObservacionPlaya(dia: 68, hora: 900);
+        var motor = new MotorHabitante(perfil, CargarPlantillas("elliott"), estado) { Epoca = "ep-elliott-proceso" };
+        var decision = Decision("Marea baja");
 
-        // 1. Primera obra en_curso en el día 68.
-        var p1 = motor.ForzarPulso(obs, ahoraMs: 1_000).Pulso!;
-        var res1 = motor.AplicarRespuesta(p1, new Respuesta
+        // Día 66: cuaderno vacío, no se puede abrir; se anotan semillas (máx. 2 al día).
+        var (p66, resSinCuaderno) = this.Responder(motor, 66, new ObraPropuesta
         {
-            BasadaEn = p1.Id,
-            Epoca = p1.Epoca,
-            Pensamiento = "Empiezo un apunte en la orilla.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "apunte",
-                Estado = EstadosObra.EnCurso,
-                Decision = new DecisionObra
-                {
-                    Titulo = "Marea baja",
-                    Tema = "el mar retrocediendo",
-                    Composicion = "dos párrafos",
-                    Paleta = "tinta azul",
-                    Nota = "capturar el ritmo del mar",
-                },
-                Texto = "El mar retrocede despacio en la orilla.",
-                Intentos = 1,
-            },
+            Accion = AccionesObra.Abrir,
+            Formato = "poema",
+            Decision = decision,
+            Plan = Plan("orilla", "marea"),
         });
-        Assert.Equal(Resultado.Aceptada, res1.Estado);
-        Assert.Equal("elliott-0001", res1.ObraId);
+        Assert.Empty(AccionesOfrecidas(p66));
+        Assert.Contains(resSinCuaderno.Motivos!, m => m.Codigo == "cuaderno_insuficiente");
 
-        // 2. Continuar esa obra por obra_id la actualiza in-place y guarda autocritica aparte de decision.nota.
-        var p2 = motor.ForzarPulso(obs, ahoraMs: 2_000).Pulso!;
-        var resCont = motor.AplicarRespuesta(p2, new Respuesta
+        var (_, resSemillas) = this.Responder(motor, 66, semillas: new List<string>
         {
-            BasadaEn = p2.Id,
-            Epoca = p2.Epoca,
-            Pensamiento = "Termino el apunte iniciado.",
-            Obra = new ObraPropuesta
-            {
-                ObraId = "elliott-0001",
-                Formato = "apunte",
-                Estado = EstadosObra.Terminada,
-                Decision = new DecisionObra
-                {
-                    Titulo = "Marea baja",
-                    Tema = "el mar retrocediendo",
-                    Composicion = "dos párrafos",
-                    Paleta = "tinta azul",
-                    Nota = "capturar el ritmo del mar",
-                },
-                Texto = "El mar deja líneas claras sobre la arena.",
-                Autocritica = "Fiel a la voz de Elliott sin exceso retórico.",
-                Intentos = 1,
-            },
+            "El mar retrocede y deja la arena brillante.",
+            "La arena guarda la sal del mar bajo la luz.",
         });
-        Assert.Equal(Resultado.Aceptada, resCont.Estado);
+        Assert.Equal(Resultado.Aceptada, resSemillas.Estado);
+        Assert.Equal(2, estado.Cuaderno!.Count);
+        Assert.Contains(estado.Diario, e => e.ResumenProsa.Contains("cuaderno", StringComparison.Ordinal));
+
+        var (_, resCupoSemillas) = this.Responder(motor, 66, semillas: new List<string> { "Otra ola en el mar." });
+        Assert.Contains(resCupoSemillas.Motivos!, m => m.Codigo == "cupo_semillas_dia");
+
+        // Día 67: un apunte suelto no es obra; un poema con plan, sí.
+        var (p67, resApunte) = this.Responder(motor, 67, new ObraPropuesta
+        {
+            Accion = AccionesObra.Abrir,
+            Formato = "apunte",
+            Decision = Decision("Nota suelta"),
+            Plan = Plan("nota"),
+            Texto = "El mar.",
+        });
+        Assert.Contains(AccionesObra.Abrir, AccionesOfrecidas(p67));
+        Assert.Contains(resApunte.Motivos!, m => m.Codigo == "apunte_en_cuaderno");
+
+        var (_, resAbrir) = this.Responder(motor, 67, new ObraPropuesta
+        {
+            Accion = AccionesObra.Abrir,
+            Formato = "poema",
+            Decision = decision,
+            Plan = Plan("orilla", "marea"),
+            Parte = "orilla",
+            Texto = "El mar retrocede despacio en la orilla.",
+            Intentos = 1,
+        });
+        Assert.Equal(Resultado.Aceptada, resAbrir.Estado);
+        var obra = Assert.Single(estado.Portafolio);
+
+        SembrarCuaderno(estado, 67);
+        var (_, resSegundoProyecto) = this.Responder(motor, 67, new ObraPropuesta
+        {
+            Accion = AccionesObra.Abrir,
+            Formato = "manuscrito",
+            Decision = Decision("Otro proyecto"),
+            Plan = Plan("a"),
+        });
+        Assert.Contains(resSegundoProyecto.Motivos!, m => m.Codigo == "proyecto_activo");
+
+        var trabajarMarea = new ObraPropuesta
+        {
+            Accion = AccionesObra.Trabajar,
+            ObraId = obra.ObraId,
+            Formato = "poema",
+            Decision = decision,
+            Parte = "marea",
+            Texto = "El mar retrocede despacio en la orilla.\n\nLa marea baja deja el muelle al aire.",
+            Intentos = 1,
+        };
+        var (_, resMismoDia) = this.Responder(motor, 67, trabajarMarea);
+        Assert.Contains(resMismoDia.Motivos!, m => m.Codigo == "sesion_obra_hoy");
+
+        // Día 68: completa el borrador y entra en reposo.
+        var (_, resTrabajo) = this.Responder(motor, 68, trabajarMarea);
+        Assert.Equal(Resultado.Aceptada, resTrabajo.Estado);
+        Assert.Equal(FasesObra.Reposo, obra.Fase);
+        Assert.Equal(70, obra.ReposoHasta);
+
+        var revision = new ObraPropuesta
+        {
+            Accion = AccionesObra.Revisar,
+            ObraId = obra.ObraId,
+            Formato = "poema",
+            Decision = decision,
+            Cambios = new List<string> { "orilla: quito «despacio», la marea ya es lenta" },
+            Texto = "El mar retrocede en la orilla.\n\nLa marea baja deja el muelle al aire.",
+            Intentos = 2,
+        };
+        var (_, resRevisarPronto) = this.Responder(motor, 69, revision);
+        Assert.Contains(resRevisarPronto.Motivos!, m => m.Codigo == "obra_en_reposo");
+        var (p69, resCerrarPronto) = this.Responder(motor, 69, new ObraPropuesta
+        {
+            Accion = AccionesObra.Cerrar,
+            ObraId = obra.ObraId,
+            Formato = "poema",
+            Decision = decision,
+        });
+        Assert.Contains(resCerrarPronto.Motivos!, m => m.Codigo == "obra_sin_revisar");
+        Assert.Equal(new[] { AccionesObra.Abandonar }, AccionesOfrecidas(p69));
+
+        // Día 70: revisión con cambios concretos; sin cambios no cuenta como revisión.
+        var (p70, resSinCambios) = this.Responder(motor, 70, new ObraPropuesta
+        {
+            Accion = AccionesObra.Revisar,
+            ObraId = obra.ObraId,
+            Formato = "poema",
+            Decision = decision,
+            Texto = obra.Texto,
+        });
+        Assert.Contains(AccionesObra.Revisar, AccionesOfrecidas(p70));
+        Assert.Contains(resSinCambios.Motivos!, m => m.Codigo == "revision_sin_cambios");
+
+        var (_, resRevisar) = this.Responder(motor, 70, revision);
+        Assert.Equal(Resultado.Aceptada, resRevisar.Estado);
+        Assert.Equal(FasesObra.Revision, obra.Fase);
+        Assert.Equal(1, obra.Revisiones);
+        Assert.All(obra.Plan!, p => Assert.Equal(EstadosParteObra.Revisada, p.Estado));
+        Assert.Equal("orilla: quito «despacio», la marea ya es lenta", obra.Autocritica);
+
+        var (_, resCerrar) = this.Responder(motor, 70, new ObraPropuesta
+        {
+            Accion = AccionesObra.Cerrar,
+            ObraId = obra.ObraId,
+            Formato = "poema",
+            Decision = decision,
+        });
+        Assert.Equal(Resultado.Aceptada, resCerrar.Estado);
         var unica = Assert.Single(estado.Portafolio);
-        Assert.Equal("elliott-0001", unica.ObraId);
         Assert.Equal(EstadosObra.Terminada, unica.Estado);
-        Assert.Equal("capturar el ritmo del mar", unica.Decision!.Nota);
-        Assert.Equal("Fiel a la voz de Elliott sin exceso retórico.", unica.Autocritica);
-        Assert.Equal(68, unica.CreadoEn!.Dia);
+        Assert.Null(unica.Fase);
+        Assert.Equal("El mar retrocede en la orilla.\n\nLa marea baja deja el muelle al aire.", unica.Texto);
+        Assert.Equal(3, unica.Versiones!.Count);
+        Assert.Equal(3, unica.Sesiones);
+        Assert.Equal(67, unica.CreadoEn!.Dia);
 
-        // 3. Reintentar continuar una obra ya terminada se rechaza.
-        var p3 = motor.ForzarPulso(obs, ahoraMs: 3_000).Pulso!;
-        var resNoCont = motor.AplicarRespuesta(p3, new Respuesta
+        // Terminada ya no se toca, y su título no se repite.
+        var (_, resRetocar) = this.Responder(motor, 71, trabajarMarea);
+        Assert.Contains(resRetocar.Motivos!, m => m.Codigo == "obra_no_continuable");
+        var (_, resDuplicada) = this.Responder(motor, 71, new ObraPropuesta
         {
-            BasadaEn = p3.Id,
-            Epoca = p3.Epoca,
-            Pensamiento = "Intento editar obra terminada.",
-            Obra = new ObraPropuesta
-            {
-                ObraId = "elliott-0001",
-                Formato = "apunte",
-                Estado = EstadosObra.Terminada,
-                Decision = unica.Decision,
-                Texto = "El mar otra vez.",
-                Intentos = 1,
-            },
+            Accion = AccionesObra.Abrir,
+            Formato = "poema",
+            Decision = Decision("marea baja"),
+            Plan = Plan("otra"),
         });
-        Assert.Equal(Resultado.Rechazada, resNoCont.Estado);
-        Assert.Contains(resNoCont.Motivos!, m => m.Codigo == "obra_no_continuable");
+        Assert.Contains(resDuplicada.Motivos!, m => m.Codigo == "obra_duplicada");
+    }
 
-        // 4. Título duplicado en obra nueva se rechaza (obra_duplicada).
-        var resDup = motor.AplicarRespuesta(p3, new Respuesta
+    [Fact]
+    public void Abandonar_devuelve_la_idea_al_cuaderno_y_libera_el_taller()
+    {
+        var perfil = CargarPerfil("elliott");
+        var estado = new EstadoPersonaje();
+        var motor = new MotorHabitante(perfil, CargarPlantillas("elliott"), estado) { Epoca = "ep-elliott-abandono" };
+        SembrarCuaderno(estado, 60);
+        Assert.Equal(Resultado.Aceptada, this.Responder(motor, 61, new ObraPropuesta
         {
-            BasadaEn = p3.Id,
-            Epoca = p3.Epoca,
-            Pensamiento = "Otro texto con el mismo título.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "poema",
-                Estado = EstadosObra.Terminada,
-                Decision = new DecisionObra
-                {
-                    Titulo = "marea baja",
-                    Tema = "el mar",
-                    Composicion = "dos versos",
-                    Paleta = "sal",
-                    Nota = "otra toma",
-                },
-                Texto = "El mar calma la tarde.",
-                Intentos = 1,
-            },
-        });
-        Assert.Equal(Resultado.Rechazada, resDup.Estado);
-        Assert.Contains(resDup.Motivos!, m => m.Codigo == "obra_duplicada");
+            Accion = AccionesObra.Abrir,
+            Formato = "manuscrito",
+            Decision = Decision("Diario de la cabaña", "la cabaña junto al mar"),
+            Plan = Plan("llegada", "invierno", "regreso"),
+        }).Resultado.Estado);
+        var obra = Assert.Single(estado.Portafolio);
+        Assert.Equal(0, obra.Sesiones);
+        Assert.Empty(estado.Cuaderno!);
 
-        // 5. Segunda obra nueva del día 68 entra; la tercera se rechaza por cupo_obras_dia (máx 2/día).
-        var res2Nueva = motor.AplicarRespuesta(p3, new Respuesta
+        var (_, resAbandonar) = this.Responder(motor, 62, new ObraPropuesta
         {
-            BasadaEn = p3.Id,
-            Epoca = p3.Epoca,
-            Pensamiento = "Segunda obra del día.",
-            Obra = new ObraPropuesta
-            {
-                Formato = "poema",
-                Estado = EstadosObra.Terminada,
-                Decision = new DecisionObra
-                {
-                    Titulo = "Viento del sur",
-                    Tema = "el mar tranquilo",
-                    Composicion = "terceto",
-                    Paleta = "ámbar",
-                    Nota = "tarde en la orilla",
-                },
-                Texto = "Sobre el mar pasa el viento del sur.",
-                Intentos = 1,
-            },
+            Accion = AccionesObra.Abandonar,
+            ObraId = obra.ObraId,
+            Formato = "manuscrito",
+            Decision = Decision("Diario de la cabaña", "la cabaña junto al mar"),
         });
-        Assert.Equal(Resultado.Aceptada, res2Nueva.Estado);
+        Assert.Equal(Resultado.Aceptada, resAbandonar.Estado);
+        Assert.Equal(EstadosObra.Descartada, obra.Estado);
+        Assert.Null(GestorPortafolio.ProyectoActivo(estado));
+        var semilla = Assert.Single(estado.Cuaderno!);
+        Assert.Contains("Diario de la cabaña", semilla.Texto, StringComparison.Ordinal);
+    }
 
-        var p4 = motor.ForzarPulso(obs, ahoraMs: 4_000).Pulso!;
-        var resCupo = motor.AplicarRespuesta(p4, new Respuesta
+    [Fact]
+    public void Cuadro_de_Leah_estudia_por_sesiones_y_solo_acepta_sprite_tras_cerrar()
+    {
+        var perfil = CargarPerfil("leah");
+        var estado = new EstadoPersonaje();
+        SembrarCuaderno(estado, 10);
+        var pulso = new Pulso { TiempoJuego = new TiempoJuego { Dia = 11, Hora = 1000 }, Escena = "La pasarela del lago." };
+        var abrir = new ObraPropuesta
         {
-            BasadaEn = p4.Id,
-            Epoca = p4.Epoca,
-            Pensamiento = "Tercera obra en el mismo día.",
-            Obra = new ObraPropuesta
+            Accion = AccionesObra.Abrir,
+            Formato = "cuadro_pequeno",
+            Decision = Decision("Lago, otoño", "el lago gris"),
+            Plan = new List<PartePlanPropuesta>
             {
-                Formato = "manuscrito",
-                Estado = EstadosObra.Terminada,
-                Decision = new DecisionObra
-                {
-                    Titulo = "Obra sobrante",
-                    Tema = "el mar",
-                    Composicion = "nota",
-                    Paleta = "sepia",
-                    Nota = "tarde",
-                },
-                Texto = "El mar vuelve al papel.",
-                Intentos = 1,
+                new() { Id = "estudio_luz", Intencion = "la luz baja sobre el agua" },
+                new() { Id = "composicion", Intencion = "la pasarela entra desde la izquierda" },
             },
+            Parte = "estudio_luz",
+            InstruccionVisual = "agua gris con un único reflejo ocre",
+        };
+        Assert.Null(GestorPortafolio.ValidarPropuesta(abrir, perfil, estado, 11));
+        var obra = GestorPortafolio.AplicarPropuesta(estado, perfil, pulso, abrir);
+        Assert.Equal(new[] { "estudio_luz: agua gris con un único reflejo ocre" }, obra.InstruccionesVisuales);
+
+        var png = Convert.ToBase64String(new byte[]
+        {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+            0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+            0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+            0x42, 0x60, 0x82,
         });
-        Assert.Equal(Resultado.Rechazada, resCupo.Estado);
-        Assert.Contains(resCupo.Motivos!, m => m.Codigo == "cupo_obras_dia");
+        Assert.Equal("obra_sin_cerrar", GestorPortafolio.AplicarSprite(estado, obra.ObraId, png, null, 512).Motivo);
+
+        var trabajar = new ObraPropuesta
+        {
+            Accion = AccionesObra.Trabajar,
+            ObraId = obra.ObraId,
+            Formato = "cuadro_pequeno",
+            Decision = abrir.Decision,
+            Parte = "composicion",
+        };
+        Assert.Equal("instruccion_visual_vacia", GestorPortafolio.ValidarPropuesta(trabajar, perfil, estado, 12)!.Codigo);
+        trabajar.InstruccionVisual = "la pasarela corta el tercio inferior";
+        Assert.Null(GestorPortafolio.ValidarPropuesta(trabajar, perfil, estado, 12));
+        GestorPortafolio.AplicarPropuesta(estado, perfil, new Pulso { TiempoJuego = new TiempoJuego { Dia = 12, Hora = 1000 } }, trabajar);
+        Assert.Equal(FasesObra.Reposo, obra.Fase);
+
+        var cerrar = new ObraPropuesta
+        {
+            Accion = AccionesObra.Cerrar,
+            ObraId = obra.ObraId,
+            Formato = "cuadro_pequeno",
+            Decision = abrir.Decision,
+        };
+        Assert.Equal("obra_sin_revisar", GestorPortafolio.ValidarPropuesta(cerrar, perfil, estado, 13)!.Codigo);
+        Assert.Null(GestorPortafolio.ValidarPropuesta(cerrar, perfil, estado, 14));
+        GestorPortafolio.AplicarPropuesta(estado, perfil, new Pulso { TiempoJuego = new TiempoJuego { Dia = 14, Hora = 1000 } }, cerrar);
+        Assert.Equal(FasesObra.Cierre, obra.Fase);
+        Assert.Equal(EstadosObra.EnCurso, obra.Estado);
+        Assert.Equal(new[] { AccionesObra.Cerrar, AccionesObra.Abandonar }, GestorPortafolio.AccionesPermitidas(estado, perfil, 14));
+
+        var sprite = GestorPortafolio.AplicarSprite(estado, obra.ObraId, png, null, 512);
+        Assert.True(sprite.Aceptado, sprite.Motivo);
+        Assert.Equal(EstadosObra.Terminada, obra.Estado);
+        Assert.Null(obra.Fase);
+    }
+
+    [Fact]
+    public void Migracion_lleva_obras_literarias_en_curso_heredadas_al_proceso_por_fases()
+    {
+        var estado = new EstadoPersonaje();
+        estado.Portafolio.Add(new ObraPortafolio
+        {
+            ObraId = "elliott-0001",
+            Formato = "poema",
+            Estado = EstadosObra.EnCurso,
+            Decision = Decision("Huérfana"),
+            Texto = "Un verso a medias.",
+            Intentos = 0,
+        });
+        estado.Portafolio.Add(new ObraPortafolio
+        {
+            ObraId = "elliott-0002",
+            Formato = "poema",
+            Estado = EstadosObra.Terminada,
+            Decision = Decision("Cerrada"),
+            Texto = "Completa.",
+        });
+
+        Assert.True(MigradorEstado.Migrar(estado));
+        var heredada = estado.Portafolio[0];
+        Assert.Equal(FasesObra.Borrador, heredada.Fase);
+        Assert.Equal(new[] { EstadosParteObra.Borrador, EstadosParteObra.Pendiente }, heredada.Plan!.Select(p => p.Estado).ToArray());
+        Assert.Equal(1, heredada.Sesiones);
+        Assert.Null(estado.Portafolio[1].Fase);
+        Assert.Same(heredada, GestorPortafolio.ProyectoActivo(estado));
+        Assert.False(MigradorEstado.Migrar(estado));
     }
 }

@@ -12,7 +12,16 @@
     "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
     "precio": { "type": "integer", "minimum": 0 },
     "autocritica": { "$ref": "comun.schema.json#/$defs/prosa" },
-    "creado_en": { "$ref": "comun.schema.json#/$defs/tiempoJuego" }
+    "creado_en": { "$ref": "comun.schema.json#/$defs/tiempoJuego" },
+    "fase": { "$ref": "comun.schema.json#/$defs/faseObra" },
+    "plan": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "comun.schema.json#/$defs/parteObra" } },
+    "versiones": { "type": "array", "maxItems": 6, "items": { "$ref": "comun.schema.json#/$defs/versionObra" } },
+    "nota_proxima_sesion": { "$ref": "comun.schema.json#/$defs/prosa" },
+    "reposo_hasta": { "type": "integer", "minimum": 1 },
+    "sesiones": { "type": "integer", "minimum": 0 },
+    "revisiones": { "type": "integer", "minimum": 0 },
+    "ultima_sesion_dia": { "type": "integer", "minimum": 1 },
+    "instrucciones_visuales": { "type": "array", "maxItems": 12, "items": { "$ref": "comun.schema.json#/$defs/prosa" } }
   },
   "required": ["obra_id", "formato", "decision", "estado", "intentos"],
   "additionalProperties": false
