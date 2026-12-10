@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -285,6 +286,107 @@ class GeneradorSvgLocal:
         raise GeneradorError("Ningún rasterizador SVG (resvg/inkscape) pudo renderizar el SVG.")
 
 
+ENV_RUTA_PINTOR = "CORAZON_MINIMODELO_PINTOR"
+
+
+def ruta_pesos_pintor() -> Path | None:
+    """Ruta del ``.onnx`` del pintor: variable ``CORAZON_MINIMODELO_PINTOR`` o ``<datos>/pintor.onnx``.
+
+    Devuelve ``None`` si no existe el fichero (el minimodelo queda desactivado).
+    """
+    crudo = os.environ.get(ENV_RUTA_PINTOR, "").strip()
+    if crudo:
+        ruta = Path(crudo).expanduser()
+    else:
+        try:
+            from taller.minimodelos.comun import dir_datos
+
+            ruta = dir_datos() / "pintor.onnx"
+        except Exception:  # noqa: BLE001
+            return None
+    return ruta if ruta.is_file() else None
+
+
+def minimodelo_disponible() -> bool:
+    """Hay pesos configurados y ``onnxruntime`` (comprobado por ``inferencia.disponible``)."""
+    if ruta_pesos_pintor() is None:
+        return False
+    try:
+        from taller.minimodelos import inferencia
+
+        return bool(inferencia.disponible())
+    except Exception:  # noqa: BLE001 — sin módulo, sin onnxruntime o cualquier fallo: eslabón saltado
+        return False
+
+
+class GeneradorMinimodelo:
+    """Primer eslabón de la cadena: el pintor discreto sobre la paleta vanilla (receta §8).
+
+    Condiciona con la ficha visual (``decision["ficha_visual"]``; si falta la deriva con el
+    diccionario de palabras clave). Devuelve el lienzo interior exacto del formato, ya en paleta,
+    de modo que la canalización lo acepte sin reescalar.
+    """
+
+    nombre = "minimodelo"
+
+    def __init__(self, ruta_onnx: Path | None = None, *, muestreador: Any = None) -> None:
+        self.ruta_onnx = Path(ruta_onnx) if ruta_onnx is not None else None
+        self._muestreador = muestreador
+
+    def _obtener_muestreador(self) -> Any:
+        if self._muestreador is None:
+            ruta = self.ruta_onnx or ruta_pesos_pintor()
+            if ruta is None:
+                raise GeneradorError("Sin pesos del minimodelo.")
+            from taller.minimodelos.inferencia import MuestreadorOnnx
+
+            meta = ruta.with_suffix(".meta.json")
+            self._muestreador = MuestreadorOnnx(ruta, meta if meta.is_file() else None)
+        return self._muestreador
+
+    def generar(
+        self,
+        prompt: str,
+        *,
+        formato: str,
+        semilla: int,
+        decision: dict[str, Any],
+    ) -> Image.Image:
+        _ = prompt
+        from taller.minimodelos.comun import tokens_a_rgba
+        from taller.minimodelos.traductor import ficha_por_diccionario, texto_de_decision
+
+        ficha = decision.get("ficha_visual")
+        if not isinstance(ficha, dict):
+            ficha = ficha_por_diccionario(texto_de_decision(decision), estacion=None, momento=None, formato=formato)
+        ficha = {**ficha, "formato": formato}
+
+        lw, lh = obtener_formato(formato).tamano_lienzo(enmarcar=True)
+        tokens = np.asarray(self._obtener_muestreador().pintar(ficha, formato, int(semilla)))
+        if tokens.shape != (lh, lw):
+            # Otro tamaño de entrenamiento: ajuste exacto por vecino más cercano (sin suavizado).
+            filas = (np.arange(lh) * tokens.shape[0]) // lh
+            cols = (np.arange(lw) * tokens.shape[1]) // lw
+            tokens = tokens[np.ix_(filas, cols)]
+        return Image.fromarray(tokens_a_rgba(tokens), mode="RGBA")
+
+
+def cadena_por_defecto() -> tuple[GeneradorImagen, ...]:
+    """Cadena de generadores por defecto: minimodelo (solo si hay pesos y runtime) → rejilla local."""
+    cadena: list[GeneradorImagen] = []
+    if minimodelo_disponible():
+        cadena.append(GeneradorMinimodelo())
+    cadena.append(GeneradorRejillaLocal())
+    return tuple(cadena)
+
+
+def hay_minimodelo(generadores: Sequence[GeneradorImagen] | None) -> bool:
+    """¿La cadena (la dada o la de por defecto) incluye el minimodelo?"""
+    if generadores is None:
+        return minimodelo_disponible()
+    return any(isinstance(g, GeneradorMinimodelo) for g in generadores)
+
+
 def fabricar_obra_visual(
     decision: dict[str, Any],
     formato: str,
@@ -299,7 +401,7 @@ def fabricar_obra_visual(
     spec = obtener_formato(formato)
     prompt = construir_prompt_imagen(decision, formato, nombres_jugadores=nombres_jugadores)
     cadena: Sequence[GeneradorImagen] = (
-        generadores if generadores is not None else (GeneradorRejillaLocal(),)
+        generadores if generadores is not None else cadena_por_defecto()
     )
 
     errores: list[str] = []

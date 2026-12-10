@@ -120,5 +120,10 @@
   "Texto que llevas escrito:": "Text you have written so far:",
   "Vuelves al texto tras dejarlo reposar. Revisión {n} de {max}.": "You come back to the text after letting it rest. Revision {n} of {max}.",
   "cita al menos un detalle concreto de la escena, tus recuerdos o tu cuaderno": "cite at least one concrete detail from the scene, your memories or your notebook",
-  "Lo que te dejaste anotado la última vez: {valor}": "What you noted for yourself last time: {valor}"
+  "Lo que te dejaste anotado la última vez: {valor}": "What you noted for yourself last time: {valor}",
+  "Traduce la obra a una ficha visual de vocabulario cerrado. Usa solo los valores permitidos.": "Translate the artwork into a closed-vocabulary visual card. Use only the allowed values.",
+  "Título: {valor}": "Title: {valor}",
+  "Tema: {valor}": "Theme: {valor}",
+  "Paleta: {valor}": "Palette: {valor}",
+  "Últimas instrucciones de estudio: {valor}": "Latest study instructions: {valor}"
 }

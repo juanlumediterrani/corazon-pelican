@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Mod SMAPI SOLO DE DESARROLLO (CP-416): captura escenas del juego para el dataset del pintor.
+    No forma parte de CorazonPelican.sln ni de ninguna release. Compila siempre con
+    -p:EnableModDeploy=false -p:EnableModZip=false; el lanzador (tools/capturar_escenas.py)
+    copia la build a una carpeta de mods aislada fuera del repositorio.
+  -->
+  <Import Project="..\..\local.props" Condition="Exists('..\..\local.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>CapturaEscenas</AssemblyName>
+    <RootNamespace>CapturaEscenas</RootNamespace>
+    <EnableModDeploy>false</EnableModDeploy>
+    <EnableModZip>false</EnableModZip>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="manifest.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

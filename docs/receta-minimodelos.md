@@ -1,6 +1,6 @@
 # Receta de los minimodelos visuales de Leah
 
-> **Estado:** diseño para el ensayo de [CP-416](../backlog/tareas/CP-416-minimodelos-visuales-leah.md). No hay código todavía.
+> **Estado:** v1 implementada y entrenada (2026-12-10): ver [informe](verifications/2026-12-10-minimodelos-leah-v1.md). Código en `taller/minimodelos/` y `tools/capturaescenas/`.
 > **Distribución:** los pesos y los datos son de **uso personal** y no se publican. El repositorio publica la **receta**: código, configuración y manifiesto de fuentes con sus hashes. Una build distribuible lleva un **placeholder** (ver §8).
 > **Antecedente:** *Forja de Pixeles* (`Archivo/Forja de Pixeles`): micro-U-Net de difusión en espacio de píxeles RGBA, condicionada por clase, entrenada desde cero en una RTX 3060 y exportada a ONNX. Funcionó para armas de 16×16 y humanoides de 16×32: siluetas legibles en unas 150 épocas y menos de 2 MB de pesos. Pero dejaba **ruido de color y píxeles sueltos**, y su condicionamiento se limitaba a una etiqueta de clase.
 
@@ -154,7 +154,7 @@ La **línea base B** (difusión continua de Forja con la misma ficha) pasa por l
 
 ## 10. Decisiones (2026-12-10)
 
-- **Paleta:** se queda en los 32 colores de `PALETA_VANILLA`. Las escenas que pierdan demasiado al cuantizar se descartan en el control de calidad (§5.1); no se amplía la paleta.
+- **Paleta:** se queda en los 32 colores de `PALETA_VANILLA`. Las escenas que pierdan demasiado al cuantizar se descartan en el control de calidad (§5.1), con umbral ΔE 30 tras calibrar con capturas reales; no se amplía la paleta.
 - **Origen de las escenas:** **captura en la partida DEV** (`CorazonDev_*`), con un comando que solo existe en la build de desarrollo:
   - recorre lugares de exterior × estación × momento (unas 640 capturas);
   - oculta granjero e interfaz;

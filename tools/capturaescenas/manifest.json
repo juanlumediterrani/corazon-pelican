@@ -1,0 +1,9 @@
+{
+  "Name": "Captura de escenas (solo desarrollo)",
+  "Author": "Dr4co",
+  "Version": "0.1.0",
+  "Description": "Recorre lugares x estaciones x momentos y guarda capturas de mapa completo para el dataset del pintor (CP-416). Nunca guarda la partida.",
+  "UniqueID": "Dr4co.CorazonPelican.CapturaEscenas",
+  "EntryDll": "CapturaEscenas.dll",
+  "MinimumApiVersion": "4.1.0"
+}
