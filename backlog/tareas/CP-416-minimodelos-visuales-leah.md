@@ -22,10 +22,17 @@ Dar a Leah un generador propio, pequeño y local para pintura y escultura que su
 - El proceso por fases funciona ya con los respaldos actuales; el minimodelo mejora la calidad, no desbloquea el ciclo.
 - Las sesiones de Leah con CP-415 generan instrucciones reales que sirven como prompts de evaluación.
 
+## Receta (2026-12-10)
+
+Diseño en [`docs/receta-minimodelos.md`](../../docs/receta-minimodelos.md). Decisiones del usuario:
+
+- Pesos y datos de **uso personal**, no se distribuyen; el repositorio publica la **receta** (código, configuración, manifiesto con hashes). Build distribuible: placeholder (pesos entrenados solo con fuentes CC0, o la cadena actual).
+- Punto de partida: la micro-U-Net de *Forja de Pixeles*, a tamaño nativo de 16–40 px. Se reemplaza la regresión RGBA por **difusión discreta sobre los tokens de `PALETA_VANILLA`** y la etiqueta de clase por una **ficha visual de vocabulario cerrado**.
+
 ## Ensayo
 
-- [ ] **Datos con procedencia:** dataset de piezas originales, CC0 o autorizadas, con licencia por fichero. Los assets vanilla se usan solo como referencia de paleta y como comparación en evaluación; unos pesos entrenados con ellos no se distribuyen con el mod.
-- [ ] **Pintura:** comparar (a) LoRA pequeña sobre un modelo base con licencia compatible, (b) modelo de difusión diminuto entrenado a 32 × 32 en espacio de paleta, (c) respaldo actual. Todo pasa por `taller/asset.py`.
+- [ ] **Datos con procedencia:** manifiesto por fichero (fuente, uso, sha256, ficha). Vanilla y escenas del juego están permitidos para entrenamiento personal; los pesos que salgan de ellos no se distribuyen con el mod.
+- [ ] **Pintura:** comparar (a) el pintor discreto de la receta, (b) la línea base B, difusión continua al estilo de Forja con la misma ficha, y (c) el respaldo actual. Todo pasa por `taller/asset.py`.
 - [ ] **Talla:** modelo condicionado por sprite previo + máscara editable + instrucción (pares `bloque→desbaste→acabado`), como en ADR-0007; medir cambios fuera de máscara y continuidad de silueta a 40 × 40.
 - [ ] **Métricas:** legibilidad a escala ×4 junto a un cuadro vanilla (revisión a ciegas), fidelidad a la instrucción, latencia CPU/GPU, tamaño de pesos y coste.
 - [ ] **Integración:** implementación de `GeneradorImagen` con revisión fijada; caída o timeout deja la etapa como boceto, nunca bloquea a Leah.
