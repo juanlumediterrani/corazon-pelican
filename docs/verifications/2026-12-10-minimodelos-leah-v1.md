@@ -107,3 +107,9 @@
 **Métrica:** la coincidencia de píxel con el cuadro vanilla (10–15 %) no mide si hay sujeto. Para v3 conviene un clasificador de ficha (CAS, receta §7) o una revisión a ciegas.
 
 **Estado:** v2 es el primer pintor que produce cuadros reconocibles. Sigue desactivado por defecto hasta que el usuario decida activarlo: copiar `onnx-v2/pintor.onnx` y `pintor.meta.json` a `<dir_datos>/`, o definir `CORAZON_MINIMODELO_PINTOR`.
+
+**Activación (2026-12-10, decisión del usuario):**
+- `onnx-v2/pintor.onnx` y su `pintor.meta.json` copiados a `<dir_datos>/`.
+- `onnxruntime` 1.23.2 instalado con `pip --user` en el Python del sistema que lanza la mente. En el proyecto queda declarado como extra `minimodelos`.
+- Cadena por defecto: `minimodelo` → `rejilla_local`.
+- Prueba de punta a punta con `fabricar_obra_visual` (marina al atardecer): el generador usado es `minimodelo` en los tres formatos, con 130–230 ms por cuadro, sprite enmarcado y sin boceto de respaldo.
