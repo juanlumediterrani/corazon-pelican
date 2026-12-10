@@ -48,6 +48,17 @@ namespace CorazonPelican.Core.Memoria
 
         public static string IdCartaMuebleObra(string obraId) => $"{PrefijoCartaMuebleObra}{obraId.Trim()}";
 
+        /// <summary>Prefijo del mueble tipo libro con que se expone una obra literaria en casa del personaje (CP-418).</summary>
+        public const string PrefijoMuebleLibro = "CorazonPelican.ObraLibro.";
+
+        public static string IdMuebleLibro(string obraId) => $"{PrefijoMuebleLibro}{obraId.Trim()}";
+
+        /// <summary>Mueble con que se expone la obra: cuadro (<c>CorazonPelican.Obra.</c>) o libro (<c>CorazonPelican.ObraLibro.</c>).</summary>
+        public static string IdMuebleExpuesto(ObraPortafolio obra)
+            => GestorPortafolio.EsFormatoTexto(obra.Formato) ? IdMuebleLibro(obra.ObraId) : IdMuebleObra(obra.ObraId);
+
+        public static string IdCualificadoMuebleExpuesto(ObraPortafolio obra) => $"(F){IdMuebleExpuesto(obra)}";
+
         public static bool EsBorrador(ObraPortafolio? obra)
             => obra is not null
                 && (string.Equals(obra.Estado, EstadosObra.EnCurso, StringComparison.Ordinal)

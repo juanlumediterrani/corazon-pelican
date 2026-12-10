@@ -111,5 +111,16 @@
   "(borrador)": "(draft)",
   "Te dejo «{0}». Cuídalo.": "I'm leaving you “{0}”. Take care of it.",
   "Te dejo «{0}». Cuídalo.^^   — {1}": "I'm leaving you “{0}”. Take care of it.^^   — {1}",
-  "¿Me enseñas en qué trabajas?": "Will you show me what you're working on?"
+  "¿Me enseñas en qué trabajas?": "Will you show me what you're working on?",
+  "Has expuesto «{0}» en {1}.": "You put “{0}” on display {1}.",
+  "Has retirado «{0}» de la vista.": "You took “{0}” off display.",
+  "Leer": "Read",
+  "Mirar": "Look",
+  "Preguntar a {0} por ella": "Ask {0} about it",
+  "Pedírsela a {0}": "Ask {0} for it",
+  "Comprarla ({0}g)": "Buy it ({0}g)",
+  "Dejarla": "Leave it",
+  "Háblame de «{0}», la obra que tienes expuesta.": "Tell me about “{0}”, the piece you have on display.",
+  "¿Me regalarías «{0}»?": "Would you give me “{0}”?",
+  "¿Me venderías «{0}»? Pagaría {1}g.": "Would you sell me “{0}”? I'd pay {1}g."
 }

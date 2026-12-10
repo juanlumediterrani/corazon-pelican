@@ -109,6 +109,24 @@ public class IdiomaInglesTests
                 continue;
             }
 
+            if (prop.Name is "huecos_exposicion")
+            {
+                // CP-418: solo cambia la prosa de cada hueco; id, ubicación, casilla y formatos son idénticos.
+                static JToken SinProsa(JToken? t)
+                {
+                    var copia = t!.DeepClone();
+                    foreach (var hueco in copia.Children<JObject>())
+                    {
+                        hueco.Remove("prosa");
+                    }
+
+                    return copia;
+                }
+
+                Assert.True(JToken.DeepEquals(SinProsa(prop.Value), SinProsa(en[prop.Name])), $"{id}: «{prop.Name}» difiere fuera de la prosa");
+                continue;
+            }
+
             Assert.True(JToken.DeepEquals(prop.Value, en[prop.Name]), $"{id}: «{prop.Name}» difiere");
         }
 

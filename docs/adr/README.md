@@ -13,8 +13,9 @@ Este directorio contiene las decisiones de arquitectura vigentes del proyecto **
 | [0007](0007-escultura-por-etapas.md) | Escultura en la mesa con continuidad entre sesiones | Aceptado | 2026-12-01 |
 | [0008](0008-regalos-humor-e-impresion-relacional.md) | Regalos, humor e impresión relacional articulados con la mente y el cuerpo | Aceptado | 2026-12-02 |
 | [0009](0009-obra-como-proceso.md) | La obra es un proceso con fases, no un producto de un pulso | Aceptado | 2026-12-10 |
+| [0010](0010-obras-expuestas-en-casa.md) | El personaje expone sus obras en casa como objetos del juego | Aceptado | 2026-12-10 |
 
 ## Reservas y Numeración
 
-- Numeración libre actual: **`0010+`**.
+- Numeración libre actual: **`0011+`**.
 - Cualquier ADR nuevo o modificatorio debe declarar `* **Estado:**`, `* **Fecha:**` y `* **Ámbito:**` dentro de las primeras 20 líneas para ser indexado por **MCP Pelican**.

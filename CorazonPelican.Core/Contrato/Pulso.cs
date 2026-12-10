@@ -71,6 +71,28 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("max_revisiones")] public int MaxRevisiones { get; set; }
     }
 
+    /// <summary>Lo expuesto en casa, huecos libres y obras exponibles tal como viajan en <c>hechos.exposicion</c> (CP-418).</summary>
+    public sealed class ExposicionPulso
+    {
+        [JsonPropertyName("expuestas")] public List<ObraExpuestaPulso> Expuestas { get; set; } = new();
+        [JsonPropertyName("huecos_libres")] public List<HuecoLibrePulso> HuecosLibres { get; set; } = new();
+        [JsonPropertyName("exponibles")] public List<string> Exponibles { get; set; } = new();
+    }
+
+    public sealed class ObraExpuestaPulso
+    {
+        [JsonPropertyName("hueco")] public string Hueco { get; set; } = "";
+        [JsonPropertyName("obra_id")] public string ObraId { get; set; } = "";
+        [JsonPropertyName("titulo")] public string Titulo { get; set; } = "";
+    }
+
+    public sealed class HuecoLibrePulso
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("prosa")] public string Prosa { get; set; } = "";
+        [JsonPropertyName("formatos")] public List<string> Formatos { get; set; } = new();
+    }
+
     /// <summary>Pieza de talla en la mesa tal como viaja en <c>hechos.pieza_en_mesa</c> (ADR-0007, ADR-0009).</summary>
     public sealed class PiezaEnMesaPulso
     {

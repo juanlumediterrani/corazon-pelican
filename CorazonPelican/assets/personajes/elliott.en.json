@@ -196,6 +196,9 @@
     "poema",
     "manuscrito"
   ],
+  "huecos_exposicion": [
+    {"id": "escritorio", "ubicacion": "ElliottHouse", "casilla": [7, 5], "formatos": ["poema", "manuscrito"], "prosa": "the desk by the typewriter"}
+  ],
   "rutina": {
     "por_defecto": {
       "contexto": [],

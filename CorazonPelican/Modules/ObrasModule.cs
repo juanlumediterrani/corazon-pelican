@@ -480,12 +480,38 @@ namespace CorazonPelican.Modules
                 exportadas++;
             }
 
+            // CP-418: las obras literarias expuestas en casa son muebles tipo libro; se exportan como texto.
+            foreach (var (personajeId, perfil) in this.context.PersonajesGobernados)
+            {
+                var estado = this.context.EstadoPartida.ObtenerSiExiste(personajeId);
+                if (estado is null)
+                {
+                    continue;
+                }
+
+                foreach (var expuesta in GestorExposicion.Expuestas(estado, perfil).Where(e => GestorPortafolio.EsFormatoTexto(e.Obra.Formato)))
+                {
+                    var rutaTxt = Path.Combine(carpetaExportacion, $"{GestorPortafolio.NombreArchivoSeguro(expuesta.Obra)}.txt");
+                    File.WriteAllText(rutaTxt, GestorPortafolio.FormatearLecturaObraTexto(expuesta.Obra, perfil.Npc));
+                    exportadas++;
+                }
+            }
+
             var reemplazados = 0;
             Utility.ForEachLocation(loc =>
             {
                 for (var i = loc.furniture.Count - 1; i >= 0; i--)
                 {
                     var mueble = loc.furniture[i];
+                    // CP-418: lo expuesto en casa de un personaje (cuadro o libro) se retira, no se sustituye.
+                    if (ExposicionModule.EsMuebleExpuesto(mueble)
+                        || mueble.ItemId.StartsWith(PlanificadorEntregaObra.PrefijoMuebleLibro, StringComparison.Ordinal))
+                    {
+                        loc.furniture.RemoveAt(i);
+                        reemplazados++;
+                        continue;
+                    }
+
                     if (!mueble.ItemId.StartsWith(PrefijoMuebleObra, StringComparison.Ordinal))
                     {
                         continue;

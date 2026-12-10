@@ -185,6 +185,8 @@ def estrechar_esquema(
         else:
             props.pop("talla")
 
+    _estrechar_exposicion(props, (pulso.get("hechos") or {}).get("exposicion"))
+
     formatos_hechos = (pulso.get("hechos") or {}).get("formatos_obra")
     if isinstance(formatos_hechos, list) and "formatoObra" in defs:
         formatos_base = list(defs["formatoObra"]["enum"])
@@ -839,3 +841,38 @@ def crear_modelo(
     if proveedor in {"openai", "anthropic", "gemini", "google", "local", "bedrock"}:
         return ModeloProveedorConfigurado(cfg, transport=transport, client=client, bedrock_invoker=bedrock_invoker)
     raise ErrorModeloError(f"Proveedor de modelo desconocido: '{cfg.proveedor}'.")
+
+
+def _estrechar_exposicion(props: dict[str, Any], exposicion: Any) -> None:
+    """CP-418: cierra `exposicion` a lo que `hechos.exposicion` permite; sin nada que hacer, desaparece."""
+    if "exposicion" not in props:
+        return
+    if not isinstance(exposicion, dict):
+        props.pop("exposicion")
+        return
+
+    expuestas = [e["obra_id"] for e in exposicion.get("expuestas") or [] if isinstance(e, dict) and e.get("obra_id")]
+    exponibles = [o for o in exposicion.get("exponibles") or [] if isinstance(o, str)]
+    libres = [h["id"] for h in exposicion.get("huecos_libres") or [] if isinstance(h, dict) and h.get("id")]
+
+    acciones: list[str] = []
+    if exponibles and libres:
+        acciones.append("expone")
+    if expuestas:
+        acciones.append("retira")
+    if not acciones:
+        props.pop("exposicion")
+        return
+
+    sub = props["exposicion"]
+    subprops = sub["properties"]
+    subprops["accion"] = {"enum": acciones}
+    ids = list(dict.fromkeys((exponibles if "expone" in acciones else []) + expuestas))
+    subprops["obra_id"] = {"enum": ids}
+    if "expone" in acciones:
+        subprops["hueco"] = {"enum": libres}
+    else:
+        subprops.pop("hueco", None)
+        sub.pop("if", None)
+        sub.pop("then", None)
+
