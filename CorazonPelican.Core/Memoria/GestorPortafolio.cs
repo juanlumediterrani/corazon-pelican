@@ -804,9 +804,10 @@ namespace CorazonPelican.Core.Memoria
                 throw new ArgumentNullException(nameof(obra));
             }
 
-            var titulo = !string.IsNullOrWhiteSpace(obra.Decision?.Titulo) ? obra.Decision.Titulo.Trim() : obra.ObraId;
+            // CP-417: una obra en curso se lee como borrador («Título (borrador)»).
+            var titulo = PlanificadorEntregaObra.TituloPresentacion(obra);
             var formato = string.IsNullOrWhiteSpace(obra.Formato) ? "texto" : obra.Formato.Trim();
-            var cuerpo = !string.IsNullOrWhiteSpace(obra.Texto) ? obra.Texto.Trim() : obra.Nota.Trim();
+            var cuerpo = !string.IsNullOrWhiteSpace(obra.Texto) ? obra.Texto.Trim() : (obra.Nota ?? string.Empty).Trim();
             var autor = string.IsNullOrWhiteSpace(nombreAutor) ? string.Empty : $" — {nombreAutor.Trim()}";
             var nota = string.IsNullOrWhiteSpace(obra.Nota) ? string.Empty : $"\n\n({obra.Nota.Trim()})";
             return $"«{titulo}» ({formato}{autor})\n\n{cuerpo}{nota}";

@@ -299,6 +299,12 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "precio")]
         public int? Precio { get; set; }
 
+        /// <summary>Hueco de exposición del perfil donde está expuesta; solo con estado <c>colgada</c> (CP-418).</summary>
+        [JsonPropertyName("hueco")]
+        [DataMember(Name = "hueco", EmitDefaultValue = false)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Hueco { get; set; }
+
         [JsonPropertyName("escena_origen")]
         [DataMember(Name = "escena_origen")]
         public string EscenaOrigen { get; set; } = "";

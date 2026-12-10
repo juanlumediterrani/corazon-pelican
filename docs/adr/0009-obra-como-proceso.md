@@ -37,4 +37,6 @@ Tras CP-410 y CP-414, Elliott produce obras cortas casi a diario: cada obra nace
 - La mente (`mente/obras_texto.py`) redacta solo la parte del día sobre el texto acumulado (si el modelo devuelve solo lo nuevo, se acumula) y revisa en dos llamadas: crítica con rúbrica → lista de cambios → aplicación. Si la crítica no encuentra cambios, la sesión se convierte en `cerrar`.
 - Cada obra guarda sus últimas 6 versiones.
 
+Ampliación: una obra `terminada` puede exponerse en casa del personaje (`colgada` con `hueco`) y retirarse después ([ADR-0010](0010-obras-expuestas-en-casa.md), CP-418).
+
 Seguimiento: [CP-415](../../backlog/tareas/CP-415-obra-como-proceso-por-fases.md) y [CP-416](../../backlog/tareas/CP-416-minimodelos-visuales-leah.md).

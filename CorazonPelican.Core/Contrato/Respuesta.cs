@@ -21,10 +21,22 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("humor")] public HumorPropuesto? Humor { get; set; }
         [JsonPropertyName("relacion")] public ImpresionRelacionPropuesta? Relacion { get; set; }
         [JsonPropertyName("talla")] public string? Talla { get; set; }
+        [JsonPropertyName("exposicion")] public DecisionExposicion? Exposicion { get; set; }
         [JsonPropertyName("obra")] public ObraPropuesta? Obra { get; set; }
         [JsonPropertyName("semillas")] public List<string>? Semillas { get; set; }
         [JsonPropertyName("talla_nota")] public string? TallaNota { get; set; }
         [JsonPropertyName("agenda")] public List<EstadoAgenda>? Agenda { get; set; }
+    }
+
+    /// <summary>Exponer o retirar una obra en un hueco de la casa (CP-418).</summary>
+    public sealed class DecisionExposicion
+    {
+        public const string Expone = "expone";
+        public const string Retira = "retira";
+
+        [JsonPropertyName("accion")] public string Accion { get; set; } = "";
+        [JsonPropertyName("obra_id")] public string ObraId { get; set; } = "";
+        [JsonPropertyName("hueco"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Hueco { get; set; }
     }
 
     public sealed class IntencionPropuesta

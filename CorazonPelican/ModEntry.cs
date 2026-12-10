@@ -70,6 +70,7 @@ namespace CorazonPelican
                 new CorreoProrrogaModule(),
                 new ObrasTextoModule(),
                 new ObrasModule(),
+                new ExposicionModule(),
                 new ConsolaModule(),
                 new SpikesModule());
 

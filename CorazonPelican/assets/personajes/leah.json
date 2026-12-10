@@ -34,6 +34,10 @@
   "mesa_talla": "mesa_de_esculpir",
   "frames_talla": [16, 17, 18, 19],
   "formatos_obra": ["boceto", "cuadro_pequeno", "cuadro_mediano"],
+  "huecos_exposicion": [
+    {"id": "pared_ventana", "ubicacion": "LeahHouse", "casilla": [10, 2], "formatos": ["boceto", "cuadro_pequeno", "cuadro_mediano"], "prosa": "la pared junto a la ventana"},
+    {"id": "pared_taller", "ubicacion": "LeahHouse", "casilla": [12, 2], "formatos": ["boceto", "cuadro_pequeno"], "prosa": "la pared sobre el rincón de trabajo"}
+  ],
   "rutina": {
     "por_defecto": { "contexto": [], "omitir_si_ya_penso": true, "cambios": [] },
     "anotaciones": [

@@ -24,6 +24,7 @@ v1:     F0 ──► F1 Sensorio ──► F2 Pulsión+mente ──► F3 Cuerpo
 
 Escultura de mesa (ADR-0007): CP-411 en curso ──► CP-412 modelo por pasadas (dormida)
 Obra como proceso (ADR-0009): CP-415 fases (implementada; falta corrida real) ──► CP-416 minimodelos visuales (absorbe CP-412 y vía 1 de CP-013)
+                              └──► CP-417 ver y recibir obras en el juego (implementada; falta prueba 🎮) ──► CP-418 obras expuestas en casa (ADR-0010; falta prueba 🎮)
 
 Fase 2 (en marcha · P-13):
         tras CP-508 ──► F4 Obras: CP-410 Elliott (texto) ✓ ──► CP-013/015/401–406 taller y cuadros (Leah · dormida)
@@ -111,6 +112,8 @@ En Fase 2 (`P-13` / `ADR-0007`), `CP-410` (Elliott y obras en texto) queda compl
 | [CP-414](tareas/CP-414-ciclo-obras-literarias-y-rotacion-escultura-mesa.md) | Continuación y cupo de obras literarias, separación de autocrítica y rotación de escultura en mesa | F4 | P1 | CP-410, CP-411, CP-217 | hecha |
 | [CP-415](tareas/CP-415-obra-como-proceso-por-fases.md) | La obra como proceso · cuaderno, proyecto por fases, reposo y revisión para Elliott y Leah | F4 | P1 | CP-414, CP-411, CP-402 | en-curso |
 | [CP-416](tareas/CP-416-minimodelos-visuales-leah.md) | Minimodelos visuales para Leah · pintura y talla por pasadas sobre la interfaz de etapas | F4 | P2 | CP-415, CP-013, CP-412 | pendiente |
+| [CP-417](tareas/CP-417-ver-y-recibir-obras-en-el-juego.md) | El jugador ve y recibe las obras · lectura y sprite en pantalla, cuadro entregado y petición «¿Me enseñas en qué trabajas?» | F4 | P1 | CP-415, CP-403, CP-410, CP-504 | en-curso |
+| [CP-418](tareas/CP-418-obras-expuestas-en-casa.md) | Obras expuestas en casa · el personaje expone o retira, mueble protegido y menú bidireccional para el jugador | F4 | P1 | CP-417, CP-415, CP-403 | en-curso |
 | [CP-501](tareas/CP-501-actos-validador.md) | Actos de habla y validador «todos válidos o ninguno» | F5 | P1 | CP-107, CP-301 | hecha |
 | [CP-502](tareas/CP-502-compromisos.md) | Compromisos con plazo cuya saliencia sube hasta provocar una pulsión | F5 | P1 | CP-501, CP-201, CP-202 | hecha |
 | [CP-503](tareas/CP-503-dialogo-intercepcion.md) | DialogoModule · reflejo inmediato, respuesta pensada y caída a vanilla 🎮 | F5 | P1 | CP-010, CP-501, CP-304 | hecha |
@@ -160,7 +163,7 @@ Ninguna regla está vigente hasta que su guarda exista (moratoria de prosa).
 | R-07 | `ActosAntesDeFraseTests` | CP-501 |
 | R-08 | `ActoRegalaTests` | CP-501 |
 | R-09 | `CompromisoSalienciaTests`, `ProrrogaCompromisoTests` | CP-502, CP-509 |
-| R-10 | `MemoriaConPartidaTests`, `ObraTextoTests`, `RegalosHumorRelacionTests` | CP-107 (diario), CP-410 (obras en texto), CP-413 (humor y relaciones), CP-403 (cuadros) |
+| R-10 | `MemoriaConPartidaTests`, `ObraTextoTests`, `RegalosHumorRelacionTests`, `EntregaObraTests`, `ExposicionObrasTests` | CP-107 (diario), CP-410 (obras en texto), CP-413 (humor y relaciones), CP-403 (cuadros), CP-417 (ver y recibir obras), CP-418 (obras expuestas) |
 | R-11 | `DegradacionVanillaTests` | CP-303 |
 | R-12 | `ConvivenciaValleyTalkTests` | CP-505 |
 | R-13 | `EsquemaIntencionTests` | CP-002, CP-301 |

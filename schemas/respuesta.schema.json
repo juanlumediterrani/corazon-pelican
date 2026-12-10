@@ -8,6 +8,19 @@
     "pensamiento": { "$ref": "comun.schema.json#/$defs/prosa" },
     "epoca": { "$ref": "comun.schema.json#/$defs/epoca" },
     "basada_en": { "type": "integer", "minimum": 1 },
+    "exposicion": {
+      "description": "Exponer en un hueco libre de casa una obra terminada de 'hechos.exposicion.exponibles', o retirar una expuesta (CP-418). Decide el personaje; el motor valida contra el estado vigente.",
+      "type": "object",
+      "properties": {
+        "accion": { "$ref": "comun.schema.json#/$defs/accionExposicion" },
+        "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" },
+        "hueco": { "$ref": "comun.schema.json#/$defs/idLexico" }
+      },
+      "required": ["accion", "obra_id"],
+      "additionalProperties": false,
+      "if": { "properties": { "accion": { "const": "expone" } } },
+      "then": { "required": ["hueco"] }
+    },
     "talla": { "description": "Elección opcional para la próxima sesión física de hoy en la mesa o archivar una escultura terminada.", "enum": ["ola", "hoja", "arco", "pausar", "archivar"] },
     "intencion": {
       "type": "object",

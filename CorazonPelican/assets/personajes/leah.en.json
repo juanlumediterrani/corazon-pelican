@@ -191,6 +191,10 @@
     "cuadro_pequeno",
     "cuadro_mediano"
   ],
+  "huecos_exposicion": [
+    {"id": "pared_ventana", "ubicacion": "LeahHouse", "casilla": [10, 2], "formatos": ["boceto", "cuadro_pequeno", "cuadro_mediano"], "prosa": "the wall by the window"},
+    {"id": "pared_taller", "ubicacion": "LeahHouse", "casilla": [12, 2], "formatos": ["boceto", "cuadro_pequeno"], "prosa": "the wall above the work corner"}
+  ],
   "rutina": {
     "por_defecto": {
       "contexto": [],

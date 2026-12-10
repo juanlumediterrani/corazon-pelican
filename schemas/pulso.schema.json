@@ -58,6 +58,38 @@
           "required": ["id", "formato", "titulo", "fase", "plan", "sesiones", "revisiones"], "additionalProperties": false
         },
         "formatos_obra": { "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/formatoObra" } },
+        "exposicion": {
+          "description": "Obras expuestas en casa, huecos libres y obras terminadas que podrían exponerse (CP-418).",
+          "type": "object",
+          "properties": {
+            "expuestas": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hueco": { "$ref": "comun.schema.json#/$defs/idLexico" },
+                  "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" },
+                  "titulo": { "$ref": "comun.schema.json#/$defs/prosa" }
+                },
+                "required": ["hueco", "obra_id", "titulo"], "additionalProperties": false
+              }
+            },
+            "huecos_libres": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "comun.schema.json#/$defs/idLexico" },
+                  "prosa": { "$ref": "comun.schema.json#/$defs/prosa" },
+                  "formatos": { "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/formatoObra" } }
+                },
+                "required": ["id", "prosa", "formatos"], "additionalProperties": false
+              }
+            },
+            "exponibles": { "type": "array", "uniqueItems": true, "items": { "$ref": "comun.schema.json#/$defs/idObra" } }
+          },
+          "required": ["expuestas", "huecos_libres", "exponibles"], "additionalProperties": false
+        },
         "regalo_recibido": {
           "type": "object",
           "properties": {
