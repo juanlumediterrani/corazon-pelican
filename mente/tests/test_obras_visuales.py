@@ -116,6 +116,19 @@ def test_ciclo_mente_genera_critica_y_sube_sprite_cuando_motor_asigna_id(tmp_pat
     pulso = _pulso_leah_lago(pulso_id=41, epoca="ep-vis-subida")
     sprites_subidos: list[dict] = []
 
+    pulso["obras"] = [{"id": "leah-0001", "prosa": "cuadro_mediano: Reflejo en el lago (reposo)", "estado": "en_curso"}]
+    pulso["hechos"]["acciones_obra"] = ["revisar", "cerrar", "abandonar"]
+    pulso["hechos"]["obra_en_taller"] = {
+        "id": "leah-0001",
+        "formato": "cuadro_mediano",
+        "titulo": "Reflejo en el lago",
+        "fase": "reposo",
+        "plan": [{"id": "estudio_agua", "intencion": "el agua bajo el viento", "estado": "borrador"}],
+        "instrucciones_visuales": ["estudio_agua: azul lago con ondas cortas"],
+        "sesiones": 1,
+        "revisiones": 0,
+        "max_revisiones": 3,
+    }
     motor = MotorSimulado(epoca="ep-vis-subida")
     motor.pulsos = [pulso]
     motor.al_recibir_respuesta = lambda _: {"estado": "aceptada", "obra_id": "leah-0001"}
@@ -135,7 +148,7 @@ def test_ciclo_mente_genera_critica_y_sube_sprite_cuando_motor_asigna_id(tmp_pat
                 "pensamiento": "El viento en el lago pide un cuadro mediano.",
                 "epoca": "ep-vis-subida",
                 "basada_en": 41,
-                "obra": {"formato": "cuadro_mediano", "decision": _decision_anclada()},
+                "obra": {"accion": "cerrar", "obra_id": "leah-0001", "formato": "cuadro_mediano", "decision": _decision_anclada()},
             },
             {"aceptada": True, "nota": "el azul del agua respira bien con el marco"},
         ]

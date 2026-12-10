@@ -350,6 +350,37 @@ namespace CorazonPelican.Core.Dialogo
                 lista.Add(("obra.texto", respuesta.Obra.Texto));
             }
 
+            if (!string.IsNullOrWhiteSpace(respuesta.Obra?.InstruccionVisual))
+            {
+                lista.Add(("obra.instruccion_visual", respuesta.Obra.InstruccionVisual));
+            }
+
+            if (!string.IsNullOrWhiteSpace(respuesta.Obra?.NotaProximaSesion))
+            {
+                lista.Add(("obra.nota_proxima_sesion", respuesta.Obra.NotaProximaSesion));
+            }
+
+            for (var i = 0; i < (respuesta.Obra?.Cambios?.Count ?? 0); i++)
+            {
+                if (!string.IsNullOrWhiteSpace(respuesta.Obra!.Cambios![i]))
+                {
+                    lista.Add(($"obra.cambios[{i}]", respuesta.Obra.Cambios[i]));
+                }
+            }
+
+            for (var i = 0; i < (respuesta.Semillas?.Count ?? 0); i++)
+            {
+                if (!string.IsNullOrWhiteSpace(respuesta.Semillas![i]))
+                {
+                    lista.Add(($"semillas[{i}]", respuesta.Semillas[i]));
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(respuesta.TallaNota))
+            {
+                lista.Add(("talla_nota", respuesta.TallaNota));
+            }
+
             if (!string.IsNullOrWhiteSpace(respuesta.Relacion?.Impresion))
             {
                 lista.Add(("relacion.impresion", respuesta.Relacion.Impresion));
@@ -573,6 +604,30 @@ namespace CorazonPelican.Core.Dialogo
                         IndexarTexto(obra.Decision.Composicion, refsAncladas, tokensAnclados);
                         IndexarTexto(obra.Decision.Paleta, refsAncladas, tokensAnclados);
                         IndexarTexto(obra.Decision.Nota, refsAncladas, tokensAnclados);
+                    }
+
+                    if (obra.EsProyectoActivo())
+                    {
+                        IndexarTexto(obra.Texto, refsAncladas, tokensAnclados);
+                        IndexarTexto(obra.NotaProximaSesion, refsAncladas, tokensAnclados);
+                        foreach (var instruccion in obra.InstruccionesVisuales ?? new List<string>())
+                        {
+                            IndexarTexto(instruccion, refsAncladas, tokensAnclados);
+                        }
+                    }
+                }
+
+                foreach (var semilla in estado.Cuaderno ?? new List<SemillaCuaderno>())
+                {
+                    IndexarTexto(semilla?.Texto, refsAncladas, tokensAnclados);
+                }
+
+                if (estado.Escultura is { } pieza)
+                {
+                    IndexarTexto(pieza.Inspiracion, refsAncladas, tokensAnclados);
+                    foreach (var intencion in pieza.Intenciones ?? new List<string>())
+                    {
+                        IndexarTexto(intencion, refsAncladas, tokensAnclados);
                     }
                 }
 

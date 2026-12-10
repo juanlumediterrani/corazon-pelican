@@ -79,6 +79,51 @@
       "required": ["titulo", "tema", "composicion", "paleta", "nota"], "additionalProperties": false
     },
     "formatoObra": { "enum": ["boceto", "cuadro_pequeno", "cuadro_mediano", "poema", "manuscrito", "apunte"] },
+    "faseObra": {
+      "description": "Fase interna de un proyecto de obra (ADR-0009): borrador por partes, reposo obligado, revisión y cierre (visual: espera del sprite final).",
+      "enum": ["borrador", "reposo", "revision", "cierre"]
+    },
+    "accionObra": {
+      "description": "Paso del proceso de obra que propone la mente (ADR-0009). El motor valida la transición.",
+      "enum": ["abrir", "trabajar", "revisar", "cerrar", "abandonar"]
+    },
+    "idParteObra": { "type": "string", "pattern": "^[a-z0-9_]{1,24}$" },
+    "parteObra": {
+      "description": "Parte del plan de una obra (estrofa, sección, estudio).",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/idParteObra" },
+        "intencion": { "$ref": "#/$defs/prosa" },
+        "estado": { "enum": ["pendiente", "borrador", "revisada"] }
+      },
+      "required": ["id", "intencion", "estado"], "additionalProperties": false
+    },
+    "partePlanPropuesta": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/idParteObra" },
+        "intencion": { "$ref": "#/$defs/prosa" }
+      },
+      "required": ["id", "intencion"], "additionalProperties": false
+    },
+    "versionObra": {
+      "type": "object",
+      "properties": {
+        "dia": { "type": "integer", "minimum": 1 },
+        "accion": { "$ref": "#/$defs/accionObra" },
+        "texto": { "$ref": "#/$defs/prosa" }
+      },
+      "required": ["dia", "accion", "texto"], "additionalProperties": false
+    },
+    "semillaCuaderno": {
+      "description": "Semilla del cuaderno del artista: observación anclada que todavía no es obra (ADR-0009).",
+      "type": "object",
+      "properties": {
+        "dia": { "type": "integer", "minimum": 1 },
+        "texto": { "$ref": "#/$defs/prosa" }
+      },
+      "required": ["dia", "texto"], "additionalProperties": false
+    },
     "gustoRegalo": { "enum": ["encanta", "gusta", "neutral", "no_gusta", "detesta"] },
     "valenciaHumor": { "enum": ["positivo", "neutro", "negativo"] },
     "motivoRechazo": {

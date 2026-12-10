@@ -3,6 +3,8 @@
   "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
   "basada_en": 1081,
   "obra": {
+    "accion": "abandonar",
+    "obra_id": "elliott-0004",
     "formato": "poema",
     "decision": {
       "titulo": "Intento tardío",
@@ -11,7 +13,6 @@
       "paleta": "espuma y penumbra",
       "nota": "demasiados intentos"
     },
-    "estado": "descartada",
     "intentos": 3
   }
 }

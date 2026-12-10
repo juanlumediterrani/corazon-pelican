@@ -93,93 +93,167 @@ def _decision_base() -> dict[str, str]:
     }
 
 
-def test_elliott_genera_poema_pasa_autocritica_en_segundo_intento_y_entra_en_portafolio(tmp_path) -> None:
-    pulso = _pulso_elliott(pulso_id=11, epoca="ep-elliott-01")
-    motor = MotorSimulado(epoca="ep-elliott-01")
+def _pulso_con_taller(pulso_id: int, epoca: str, fase: str, acciones: list[str]) -> dict[str, Any]:
+    pulso = _pulso_elliott(pulso_id=pulso_id, epoca=epoca)
+    pulso["obras"] = [{"id": "elliott-0001", "prosa": f"poema: Sal sobre la ventana ({fase})", "estado": "en_curso"}]
+    pulso["hechos"]["acciones_obra"] = acciones
+    pulso["hechos"]["obra_en_taller"] = {
+        "id": "elliott-0001",
+        "formato": "poema",
+        "titulo": "Sal sobre la ventana",
+        "tema": "el mar al otro lado de la cabaña",
+        "fase": fase,
+        "plan": [
+            {"id": "orilla", "intencion": "el mar que golpea la orilla", "estado": "borrador"},
+            {"id": "ventana", "intencion": "la sal que queda en la ventana", "estado": "pendiente" if fase == "borrador" else "borrador"},
+        ],
+        "texto": "Sobre el mar calla el viento,\nla orilla guarda la sal.",
+        "nota_proxima_sesion": "mañana la ventana: no repetir sal",
+        "sesiones": 1 if fase == "borrador" else 2,
+        "revisiones": 0,
+        "max_revisiones": 3,
+    }
+    return pulso
+
+
+def _ciclo(tmp_path, pulso: dict[str, Any], respuestas: list[Any]) -> tuple[CicloMente, MotorSimulado, FakeLLM]:
+    motor = MotorSimulado(epoca=pulso["epoca"])
     motor.pulsos = [pulso]
     cliente = ClienteMotor(transport=httpx.MockTransport(motor.handler))
+    modelo = FakeLLM(respuestas)
+    voz_elliott = cargar_voz(RAIZ / "CorazonPelican" / "assets" / "personajes" / "elliott.voz.md")
+    ciclo = CicloMente(cliente, modelo, voz_elliott, almacen_cursor=AlmacenCursor(tmp_path / "cursor.json"))
+    return ciclo, motor, modelo
 
-    # 1 llamada para el pulso + 4 llamadas para borrador/crítica x2 = 5 llamadas exactas.
-    modelo = FakeLLM(
+
+def test_sesion_de_trabajo_escribe_solo_la_parte_de_hoy_sobre_el_texto_acumulado_ADR0009(tmp_path) -> None:
+    pulso = _pulso_con_taller(11, "ep-elliott-01", "borrador", ["trabajar", "abandonar"])
+    texto_completo = "Sobre el mar calla el viento,\nla orilla guarda la sal.\n\nEn la ventana, el mar\ndeja un velo que no limpio."
+    ciclo, motor, modelo = _ciclo(
+        tmp_path,
+        pulso,
         [
             {
-                "pensamiento": "El mar frente a la ventana pide un poema corto.",
+                "pensamiento": "Hoy toca la ventana, como me dejé anotado.",
                 "epoca": "ep-elliott-01",
                 "basada_en": 11,
-                "obra": {
-                    "formato": "poema",
-                    "decision": _decision_base(),
-                },
+                "obra": {"accion": "trabajar", "obra_id": "elliott-0001", "formato": "poema", "decision": _decision_base()},
             },
-            {"texto": "Oh vasto océano eterno de majestad infinita."},
-            {"aceptada": False, "nota": "demasiado grandilocuente y sin anclaje concreto al mar de la ventana"},
-            {"texto": "Sobre el mar calla el viento,\nla ventana guarda tu calma."},
-            {"aceptada": True, "nota": "sobrio y fiel a la escena de la cabaña"},
-        ]
+            {"texto": texto_completo, "nota_proxima_sesion": "dejarlo reposar y releer el cierre"},
+            {"texto": "no debe consumirse"},
+        ],
     )
-
-    voz_elliott = cargar_voz(RAIZ / "CorazonPelican" / "assets" / "personajes" / "elliott.voz.md")
-    ciclo = CicloMente(cliente, modelo, voz_elliott, almacen_cursor=AlmacenCursor(tmp_path / "cursor.json"))
 
     resultados = ciclo.ejecutar_paso()
 
-    assert len(resultados) == 1
-    assert resultados[0].estado == "aceptada"
-    assert resultados[0].intentos_modelo == 5
-    assert len(modelo.llamadas) == 5
+    assert [r.estado for r in resultados] == ["aceptada"]
+    assert len(modelo.llamadas) == 2
+    prompt_sesion = modelo.llamadas[1].prompt.usuario
+    assert "la orilla guarda la sal" in prompt_sesion
+    assert "mañana la ventana: no repetir sal" in prompt_sesion
+    assert "Parte de hoy: ventana" in prompt_sesion
+    assert "## Obra en el taller" in modelo.llamadas[0].prompt.usuario
 
     enviada = motor.respuestas_recibidas[0]
     assert contrato.errores("respuesta", enviada) == []
-    assert enviada["obra"]["formato"] == "poema"
-    assert enviada["obra"]["estado"] == "terminada"
-    assert enviada["obra"]["intentos"] == 2
-    assert "el mar" in enviada["obra"]["texto"]
-    assert enviada["obra"]["decision"]["nota"] == _decision_base()["nota"]
-    assert enviada["obra"]["autocritica"] == "sobrio y fiel a la escena de la cabaña"
+    obra = enviada["obra"]
+    assert obra["accion"] == "trabajar"
+    assert obra["parte"] == "ventana"
+    assert obra["texto"] == texto_completo
+    assert obra["nota_proxima_sesion"] == "dejarlo reposar y releer el cierre"
+    assert obra["intentos"] == 1
+    assert "estado" not in obra
 
 
-def test_tras_dos_intentos_rechazados_la_obra_queda_descartada_sin_bucle(tmp_path) -> None:
-    pulso = _pulso_elliott(pulso_id=12, epoca="ep-elliott-02")
-    motor = MotorSimulado(epoca="ep-elliott-02")
-    motor.pulsos = [pulso]
-    cliente = ClienteMotor(transport=httpx.MockTransport(motor.handler))
-
-    # Dos borradores y dos autocríticas negativas: no debe intentar una tercera ronda.
-    modelo = FakeLLM(
+def test_si_el_modelo_devuelve_solo_la_parte_nueva_se_acumula_sobre_lo_escrito(tmp_path) -> None:
+    pulso = _pulso_con_taller(12, "ep-elliott-02", "borrador", ["trabajar", "abandonar"])
+    ciclo, motor, _ = _ciclo(
+        tmp_path,
+        pulso,
         [
             {
-                "pensamiento": "Quiero anotar unas líneas antes de salir.",
+                "pensamiento": "Sigo con la ventana.",
                 "epoca": "ep-elliott-02",
                 "basada_en": 12,
-                "obra": {
-                    "formato": "apunte",
-                    "decision": _decision_base(),
-                },
+                "obra": {"accion": "trabajar", "obra_id": "elliott-0001", "formato": "poema", "decision": _decision_base(), "parte": "ventana"},
             },
-            {"texto": "Primer borrador excesivamente solemne."},
-            {"aceptada": False, "nota": "suena hueco"},
-            {"texto": "Segundo borrador igualmente forzado sobre el papel."},
-            {"aceptada": False, "nota": "sigue sin voz ni escena clara; mejor descartarlo"},
-            # Respuesta extra que nunca debería consumirse:
-            {"texto": "Tercer intento prohibido"},
-        ]
+            {"texto": "Velo de mar."},
+        ],
     )
+    ciclo.ejecutar_paso()
+    texto = motor.respuestas_recibidas[0]["obra"]["texto"]
+    assert texto.startswith("Sobre el mar calla el viento")
+    assert texto.endswith("Velo de mar.")
 
-    voz_elliott = cargar_voz(RAIZ / "CorazonPelican" / "assets" / "personajes" / "elliott.voz.md")
-    ciclo = CicloMente(cliente, modelo, voz_elliott, almacen_cursor=AlmacenCursor(tmp_path / "cursor.json"))
+
+def test_revision_enumera_cambios_concretos_y_los_aplica(tmp_path) -> None:
+    pulso = _pulso_con_taller(13, "ep-elliott-03", "reposo", ["revisar", "cerrar", "abandonar"])
+    ciclo, motor, modelo = _ciclo(
+        tmp_path,
+        pulso,
+        [
+            {
+                "pensamiento": "Ha reposado lo suficiente; vuelvo a leerlo.",
+                "epoca": "ep-elliott-03",
+                "basada_en": 13,
+                "obra": {"accion": "revisar", "obra_id": "elliott-0001", "formato": "poema", "decision": _decision_base()},
+            },
+            {"cambios": ["orilla: «calla el viento» explica; dejar solo «el viento»"], "valoracion": "el cierre ya sugiere"},
+            {"texto": "Sobre el mar, el viento;\nla orilla guarda la sal."},
+        ],
+    )
 
     resultados = ciclo.ejecutar_paso()
 
-    assert len(resultados) == 1
-    assert resultados[0].estado == "aceptada"
-    assert resultados[0].intentos_modelo == 5
-    assert len(modelo.llamadas) == 5
+    assert [r.estado for r in resultados] == ["aceptada"]
+    assert len(modelo.llamadas) == 3
+    assert "¿El cierre sugiere en lugar de explicar?" in modelo.llamadas[1].prompt.usuario
+    assert "calla el viento» explica" in modelo.llamadas[2].prompt.usuario
+    obra = motor.respuestas_recibidas[0]["obra"]
+    assert contrato.errores("respuesta", motor.respuestas_recibidas[0]) == []
+    assert obra["accion"] == "revisar"
+    assert obra["cambios"] == ["orilla: «calla el viento» explica; dejar solo «el viento»"]
+    assert obra["texto"] == "Sobre el mar, el viento;\nla orilla guarda la sal."
+    assert obra["autocritica"] == "el cierre ya sugiere"
+    assert obra["intentos"] == 2
 
-    enviada = motor.respuestas_recibidas[0]
-    assert contrato.errores("respuesta", enviada) == []
-    assert enviada["obra"]["estado"] == "descartada"
-    assert enviada["obra"]["intentos"] == 2
-    assert "texto" not in enviada["obra"]
+
+def test_revision_sin_cambios_cierra_la_obra_con_el_texto_reposado(tmp_path) -> None:
+    pulso = _pulso_con_taller(14, "ep-elliott-04", "revision", ["revisar", "cerrar", "abandonar"])
+    ciclo, motor, modelo = _ciclo(
+        tmp_path,
+        pulso,
+        [
+            {
+                "pensamiento": "Una última lectura.",
+                "epoca": "ep-elliott-04",
+                "basada_en": 14,
+                "obra": {"accion": "revisar", "obra_id": "elliott-0001", "formato": "poema", "decision": _decision_base()},
+            },
+            {"cambios": [], "valoracion": "ya dice lo que quería"},
+            {"texto": "no debe consumirse"},
+        ],
+    )
+
+    ciclo.ejecutar_paso()
+
+    assert len(modelo.llamadas) == 2
+    obra = motor.respuestas_recibidas[0]["obra"]
+    assert obra["accion"] == "cerrar"
+    assert obra["texto"] == "Sobre el mar calla el viento,\nla orilla guarda la sal."
+    assert "cambios" not in obra
+
+
+def test_el_esquema_estrechado_solo_admite_los_pasos_de_obra_de_hoy() -> None:
+    from mente.modelos import estrechar_esquema
+
+    pulso = _pulso_con_taller(15, "ep-elliott-05", "reposo", ["revisar", "cerrar", "abandonar"])
+    esquema = estrechar_esquema(pulso)
+    assert esquema["properties"]["obra"]["properties"]["accion"]["enum"] == ["revisar", "cerrar", "abandonar"]
+    assert esquema["properties"]["obra"]["properties"]["obra_id"]["enum"] == ["elliott-0001"]
+
+    pulso["hechos"]["acciones_obra"] = []
+    assert "obra" not in estrechar_esquema(pulso)["properties"]
 
 
 def test_ciclo_mente_resuelve_voz_de_elliott_y_leah_en_misma_sesion(tmp_path) -> None:
@@ -222,7 +296,7 @@ def test_ciclo_mente_resuelve_voz_de_elliott_y_leah_en_misma_sesion(tmp_path) ->
     prompt_elliott, esquema_elliott = observado_por_pulso[2]
 
     assert "mesa de esculpir" in prompt_leah.sistema
-    assert "## Obra literaria" not in prompt_leah.usuario
+    assert "## Proceso de obra" in prompt_leah.usuario
     assert set(esquema_leah["$defs"]["formatoObra"]["enum"]) == {
         "boceto",
         "cuadro_pequeno",
@@ -230,7 +304,7 @@ def test_ciclo_mente_resuelve_voz_de_elliott_y_leah_en_misma_sesion(tmp_path) ->
     }
 
     assert "pequeña cabaña sobre la arena de la playa" in prompt_elliott.sistema
-    assert "## Obra literaria" in prompt_elliott.usuario
+    assert "## Proceso de obra" in prompt_elliott.usuario
     assert set(esquema_elliott["$defs"]["formatoObra"]["enum"]) == {
         "apunte",
         "poema",
@@ -238,47 +312,55 @@ def test_ciclo_mente_resuelve_voz_de_elliott_y_leah_en_misma_sesion(tmp_path) ->
     }
 
 
-def test_idioma_interior_ingles_en_obra_texto_e_intentos_cero_CP414(tmp_path) -> None:
+def test_idioma_interior_ingles_al_abrir_una_obra_con_intentos_cero(tmp_path) -> None:
     pulso = {
         **_pulso_elliott(pulso_id=21, epoca="ep-elliott-en"),
         "idioma_interior": "en",
         "idioma": "es",
         "escena": "You are at your desk by the window looking at the calm sea.",
     }
-    motor = MotorSimulado(epoca="ep-elliott-en")
-    motor.pulsos = [pulso]
-    cliente = ClienteMotor(transport=httpx.MockTransport(motor.handler))
-
-    # Simula un modelo que emite explícitamente "intentos": 0: debe entrar en redacción y autocrítica igualmente.
-    modelo = FakeLLM(
+    pulso["hechos"] = {
+        **pulso["hechos"],
+        "acciones_obra": ["abrir"],
+        "cuaderno": [
+            {"dia": 66, "texto": "Salt dries in white lines on the window."},
+            {"dia": 67, "texto": "The calm sea sounds like slow breathing."},
+        ],
+    }
+    ciclo, motor, modelo = _ciclo(
+        tmp_path,
+        pulso,
         [
             {
-                "pensamiento": "The sea wind calls for a brief note.",
+                "pensamiento": "These notes want to become a poem.",
                 "epoca": "ep-elliott-en",
                 "basada_en": 21,
+                "semillas": ["The desk smells of salt and ink."],
                 "obra": {
-                    "formato": "apunte",
+                    "accion": "abrir",
+                    "formato": "poema",
                     "intentos": 0,
                     "decision": _decision_base(),
+                    "plan": [
+                        {"id": "ventana", "intencion": "salt on the window"},
+                        {"id": "mar", "intencion": "the calm sea breathing"},
+                    ],
                 },
             },
-            {"texto": "Sea salt rests along the window ledge."},
-            {"aceptada": True, "nota": "Calm and grounded in the cabin scene."},
-        ]
+            {"texto": "Sea salt rests along the window ledge.", "nota_proxima_sesion": "tomorrow the breathing sea"},
+        ],
     )
-
-    voz_en = cargar_voz(RAIZ / "CorazonPelican" / "assets" / "personajes" / "elliott.en.voz.md")
-    ciclo = CicloMente(cliente, modelo, voz_en, almacen_cursor=AlmacenCursor(tmp_path / "cursor.json"))
 
     resultados = ciclo.ejecutar_paso()
 
-    assert len(resultados) == 1
-    assert resultados[0].estado == "aceptada"
-    assert resultados[0].intentos_modelo == 3
+    assert [r.estado for r in resultados] == ["aceptada"]
+    assert resultados[0].intentos_modelo == 2
     assert "Write `pensamiento`" in modelo.llamadas[1].prompt.sistema
-    assert "Write `pensamiento`" in modelo.llamadas[2].prompt.sistema
+    assert "Salt dries in white lines on the window." in modelo.llamadas[1].prompt.usuario
     enviada = motor.respuestas_recibidas[0]
-    assert enviada["obra"]["estado"] == "terminada"
+    assert contrato.errores("respuesta", enviada) == []
+    assert enviada["semillas"] == ["The desk smells of salt and ink."]
+    assert enviada["obra"]["accion"] == "abrir"
     assert enviada["obra"]["intentos"] == 1
+    assert enviada["obra"]["texto"] == "Sea salt rests along the window ledge."
     assert enviada["obra"]["decision"]["nota"] == _decision_base()["nota"]
-    assert enviada["obra"]["autocritica"] == "Calm and grounded in the cabin scene."

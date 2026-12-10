@@ -740,14 +740,14 @@ class CicloMente:
             es_reformulacion=es_reformulacion,
             es_cadena=False,
         )
-        if candidata is not None and self.autocritica_obra_texto:
-            obra = candidata.get("obra")
-            if (
-                isinstance(obra, dict)
-                and obra.get("formato") in FORMATOS_TEXTO
-                and int(obra.get("intentos") or 0) <= 0
-                and obra.get("estado") != "descartada"
-            ):
+        if candidata is not None and self.autocritica_obra_texto and isinstance(candidata.get("obra"), dict):
+            obra = candidata["obra"]
+            accion = str(obra.get("accion") or "")
+            sin_procesar = int(obra.get("intentos") or 0) <= 0
+            obra_final: dict[str, Any] | None = obra
+            res_taller = None
+            llamadas_extra = 0
+            if obra.get("formato") in FORMATOS_TEXTO and sin_procesar and accion in {"abrir", "trabajar", "revisar"}:
                 obra_final, llamadas_extra = elaborar_obra_texto(
                     pulso,
                     voz_pulso,
@@ -762,47 +762,70 @@ class CicloMente:
                         es_cadena=False,
                     ),
                 )
-                intentos += llamadas_extra
+            elif obra.get("formato") in FORMATOS_VISUALES and sin_procesar and accion == "cerrar":
+                obra_final, res_taller, llamadas_extra = self._cerrar_obra_visual(pulso, voz_pulso, obra, recuerdos, motivo)
+            elif obra.get("formato") in FORMATOS_TEXTO and accion == "cerrar":
+                obra_final, llamadas_extra = elaborar_obra_texto(pulso, voz_pulso, obra, self.modelo)
+            intentos += llamadas_extra
+            if obra_final is None:
+                candidata = {k: v for k, v in candidata.items() if k != "obra"}
+            else:
                 candidata = {**candidata, "obra": obra_final}
-                errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
-                if errores_obra:
-                    return None, errores_obra, intentos, "rechazada_local"
-            elif (
-                isinstance(obra, dict)
-                and obra.get("formato") in FORMATOS_VISUALES
-                and int(obra.get("intentos") or 0) <= 0
-                and obra.get("estado") != "descartada"
-            ):
-                obra_final, res_taller, llamadas_extra = elaborar_obra_visual(
-                    pulso,
-                    voz_pulso,
-                    obra,
-                    self.modelo,
-                    recuerdos=recuerdos,
-                    puede_llamar=lambda: self._puede_llamar_modelo(motivo, False),
-                    al_llamar_modelo=lambda prompt, bruto: self._registrar_coste_llamada(
-                        pulso=pulso,
-                        prompt=prompt,
-                        respuesta=bruto,
-                        es_cadena=False,
-                    ),
-                )
-                intentos += llamadas_extra
-                candidata = {**candidata, "obra": obra_final}
-                if (
-                    res_taller is not None
-                    and not res_taller.como_boceto
-                    and obra_final.get("estado") != "descartada"
-                ):
+                if res_taller is not None:
                     self._sprites_pendientes[(str(pulso.get("epoca") or ""), int(pulso["id"]))] = res_taller
-                errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
-                if errores_obra:
-                    return None, errores_obra, intentos, "rechazada_local"
+            errores_obra = validar_respuesta_estrechada(pulso, candidata, esquema)
+            if errores_obra:
+                return None, errores_obra, intentos, "rechazada_local"
         if candidata is not None and pulso.get("idioma_interior"):
             idioma = str(pulso.get("idioma") or "").strip().lower()
             if idioma and idioma != idioma_actual():
                 intentos += self._traducir_dialogo(pulso, candidata, idioma)
         return candidata, errores, intentos, estado_local
+
+    def _cerrar_obra_visual(
+        self,
+        pulso: dict[str, Any],
+        voz_pulso: str,
+        obra: dict[str, Any],
+        recuerdos: list[Any] | None,
+        motivo: str,
+    ) -> tuple[dict[str, Any] | None, Any, int]:
+        """Materializa una obra visual al cerrarla (ADR-0009): un único sprite con lo estudiado en sesiones previas."""
+        taller = (pulso.get("hechos") or {}).get("obra_en_taller") or {}
+        instrucciones = [str(i) for i in (taller.get("instrucciones_visuales") or []) if str(i).strip()]
+        if str(obra.get("instruccion_visual") or "").strip():
+            instrucciones.append(str(obra["instruccion_visual"]).strip())
+        decision = dict(obra.get("decision") or {})
+        if instrucciones:
+            decision["composicion"] = f"{decision.get('composicion', '')} · " + "; ".join(instrucciones[-4:])
+        resultado, res_taller, llamadas = elaborar_obra_visual(
+            pulso,
+            voz_pulso,
+            {**obra, "decision": decision},
+            self.modelo,
+            recuerdos=recuerdos,
+            puede_llamar=lambda: self._puede_llamar_modelo(motivo, False),
+            al_llamar_modelo=lambda prompt, bruto: self._registrar_coste_llamada(
+                pulso=pulso,
+                prompt=prompt,
+                respuesta=bruto,
+                es_cadena=False,
+            ),
+        )
+        if (
+            res_taller is None
+            or res_taller.como_boceto
+            or resultado.get("estado") == "descartada"
+            or resultado.get("formato") != obra.get("formato")
+        ):
+            # El taller no lo logró hoy: la obra sigue abierta y podrá cerrarse otro día.
+            return None, None, llamadas
+        final = {k: v for k, v in obra.items() if k != "estado"}
+        final["intentos"] = max(1, min(2, int(resultado.get("intentos") or 1)))
+        nota = str((resultado.get("decision") or {}).get("nota") or "").strip()
+        if nota:
+            final["autocritica"] = nota
+        return final, res_taller, llamadas
 
     def _traducir_dialogo(self, pulso: dict[str, Any], respuesta: dict[str, Any], idioma: str) -> int:
         campos = campos_hablados(respuesta)

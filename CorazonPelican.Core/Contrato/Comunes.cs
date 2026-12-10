@@ -48,6 +48,66 @@ namespace CorazonPelican.Core.Contrato
         [JsonPropertyName("nota"), DataMember(Name = "nota")] public string Nota { get; set; } = "";
     }
 
+    /// <summary>Fases internas de un proyecto de obra (ADR-0009).</summary>
+    public static class FasesObra
+    {
+        public const string Borrador = "borrador";
+        public const string Reposo = "reposo";
+        public const string Revision = "revision";
+        public const string Cierre = "cierre";
+    }
+
+    /// <summary>Pasos del proceso de obra que la mente propone (ADR-0009).</summary>
+    public static class AccionesObra
+    {
+        public const string Abrir = "abrir";
+        public const string Trabajar = "trabajar";
+        public const string Revisar = "revisar";
+        public const string Cerrar = "cerrar";
+        public const string Abandonar = "abandonar";
+    }
+
+    /// <summary>Estados de una parte del plan de obra.</summary>
+    public static class EstadosParteObra
+    {
+        public const string Pendiente = "pendiente";
+        public const string Borrador = "borrador";
+        public const string Revisada = "revisada";
+    }
+
+    /// <summary>Parte del plan de una obra: estrofa, sección o estudio (ADR-0009).</summary>
+    [DataContract]
+    public sealed class ParteObra
+    {
+        [JsonPropertyName("id"), DataMember(Name = "id")] public string Id { get; set; } = "";
+        [JsonPropertyName("intencion"), DataMember(Name = "intencion")] public string Intencion { get; set; } = "";
+        [JsonPropertyName("estado"), DataMember(Name = "estado")] public string Estado { get; set; } = EstadosParteObra.Pendiente;
+    }
+
+    /// <summary>Parte del plan tal como la propone la mente al abrir una obra.</summary>
+    public sealed class PartePlanPropuesta
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("intencion")] public string Intencion { get; set; } = "";
+    }
+
+    /// <summary>Versión guardada del texto (o de la instrucción visual) de una obra tras una sesión.</summary>
+    [DataContract]
+    public sealed class VersionObra
+    {
+        [JsonPropertyName("dia"), DataMember(Name = "dia")] public int Dia { get; set; }
+        [JsonPropertyName("accion"), DataMember(Name = "accion")] public string Accion { get; set; } = "";
+        [JsonPropertyName("texto"), DataMember(Name = "texto")] public string Texto { get; set; } = "";
+    }
+
+    /// <summary>Semilla del cuaderno del artista: observación anclada que aún no es obra (ADR-0009).</summary>
+    [DataContract]
+    public sealed class SemillaCuaderno
+    {
+        [JsonPropertyName("dia"), DataMember(Name = "dia")] public int Dia { get; set; }
+        [JsonPropertyName("texto"), DataMember(Name = "texto")] public string Texto { get; set; } = "";
+    }
+
     /// <summary>Motivo de rechazo en dos formas: código para el arnés, prosa para la mente (ADS §4.1).</summary>
     public sealed class MotivoRechazo
     {

@@ -1,0 +1,36 @@
+{
+  "pensamiento": "Llevo tres mañanas apuntando cómo la marea golpea los pilotes; ya es un poema.",
+  "epoca": "01JC8Q2M5V7K3T9W4X6Y8Z0A1B",
+  "basada_en": 1090,
+  "semillas": [
+    "La espuma deja una línea blanca que el sol borra antes de mediodía."
+  ],
+  "obra": {
+    "accion": "abrir",
+    "formato": "poema",
+    "decision": {
+      "titulo": "Marea en el muelle",
+      "tema": "el golpe lento de la marea sobre los pilotes del muelle",
+      "composicion": "tres estrofas: pilotes, espuma, silencio",
+      "paleta": "salitre, madera húmeda y azul nocturno",
+      "nota": "quiero que el ritmo baje como la marea"
+    },
+    "plan": [
+      {
+        "id": "pilotes",
+        "intencion": "el golpe del agua en la madera"
+      },
+      {
+        "id": "espuma",
+        "intencion": "la línea blanca que se borra"
+      },
+      {
+        "id": "silencio",
+        "intencion": "lo que queda cuando baja la marea"
+      }
+    ],
+    "parte": "pilotes",
+    "texto": "Sobre los pilotes viejos\nrespira despacio el mar.",
+    "nota_proxima_sesion": "mañana la espuma: buscar una imagen que no sea blanca"
+  }
+}

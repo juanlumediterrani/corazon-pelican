@@ -420,6 +420,16 @@ namespace CorazonPelican.Core.Memoria
                         CreadoEn = o.CreadoEn is null
                             ? null
                             : new TiempoJuego { Dia = o.CreadoEn.Dia, Hora = o.CreadoEn.Hora },
+                        Fase = string.IsNullOrWhiteSpace(o.Fase) ? null : o.Fase,
+                        Plan = o.Plan is { Count: > 0 } plan
+                            ? plan.Select(p => new ParteObra { Id = p.Id, Intencion = p.Intencion, Estado = p.Estado }).ToList()
+                            : null,
+                        NotaProximaSesion = string.IsNullOrWhiteSpace(o.NotaProximaSesion) ? null : o.NotaProximaSesion,
+                        ReposoHasta = o.ReposoHasta,
+                        Sesiones = string.IsNullOrWhiteSpace(o.Fase) && o.Sesiones == 0 ? null : o.Sesiones,
+                        Revisiones = string.IsNullOrWhiteSpace(o.Fase) && o.Revisiones == 0 ? null : o.Revisiones,
+                        UltimaSesionDia = o.UltimaSesionDia,
+                        InstruccionesVisuales = o.InstruccionesVisuales is { Count: > 0 } iv ? iv.ToList() : null,
                     })
                     .ToList(),
                 Humor = humorVigente,

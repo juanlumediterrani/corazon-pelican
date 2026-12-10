@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Contrato;
+using CorazonPelican.Core.Dialogo;
 
 namespace CorazonPelican.Core.Memoria
 {
@@ -136,6 +137,35 @@ namespace CorazonPelican.Core.Memoria
             if (estado.Portafolio.RemoveAll(o => o is null) > 0)
             {
                 cambiado = true;
+            }
+
+            // ADR-0009: las obras literarias en curso heredadas entran en el proceso por fases.
+            foreach (var obra in estado.Portafolio)
+            {
+                if (string.Equals(obra.Estado, EstadosObra.EnCurso, StringComparison.Ordinal)
+                    && string.IsNullOrWhiteSpace(obra.Fase)
+                    && GestorPortafolio.EsFormatoTexto(obra.Formato))
+                {
+                    var tieneTexto = !string.IsNullOrWhiteSpace(obra.Texto);
+                    obra.Fase = FasesObra.Borrador;
+                    obra.Plan ??= new List<ParteObra>
+                    {
+                        new()
+                        {
+                            Id = "p1",
+                            Intencion = string.IsNullOrWhiteSpace(obra.Decision?.Tema) ? obra.ObraId : obra.Decision.Tema,
+                            Estado = tieneTexto ? EstadosParteObra.Borrador : EstadosParteObra.Pendiente,
+                        },
+                        new()
+                        {
+                            Id = "p2",
+                            Intencion = "lo que todavía falta por escribir",
+                            Estado = EstadosParteObra.Pendiente,
+                        },
+                    };
+                    obra.Sesiones = Math.Max(obra.Sesiones, tieneTexto ? 1 : 0);
+                    cambiado = true;
+                }
             }
 
             if (estado.Compromisos.RemoveAll(c => c is null) > 0)

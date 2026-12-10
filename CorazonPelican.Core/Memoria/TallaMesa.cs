@@ -14,6 +14,12 @@ namespace CorazonPelican.Core.Memoria
         [DataMember(Name = "motivo"), JsonPropertyName("motivo")] public string Motivo { get; set; } = "";
         [DataMember(Name = "etapa"), JsonPropertyName("etapa")] public int Etapa { get; set; }
         [DataMember(Name = "ultimo_dia"), JsonPropertyName("ultimo_dia")] public int UltimoDia { get; set; }
+
+        /// <summary>Semilla del cuaderno que inspiró la pieza (ADR-0009).</summary>
+        [DataMember(Name = "inspiracion"), JsonPropertyName("inspiracion")] public string? Inspiracion { get; set; }
+
+        /// <summary>Intención registrada en cada etapa confirmada, en orden (ADR-0009).</summary>
+        [DataMember(Name = "intenciones"), JsonPropertyName("intenciones")] public List<string>? Intenciones { get; set; }
     }
 
     /// <summary>Una decisión de hoy solo deja huella tras observar dos frames distintos de talla.</summary>
@@ -25,6 +31,7 @@ namespace CorazonPelican.Core.Memoria
         public static readonly IReadOnlyList<string> Motivos = Array.AsReadOnly(new[] { "ola", "hoja", "arco" });
         public static readonly IReadOnlyList<string> Etapas = Array.AsReadOnly(new[] { "bloque", "desbaste", "acabado" });
         private string? eleccion;
+        private string? notaEleccion;
         public bool Pendiente => this.eleccion != null;
         private int diaEleccion;
         private int? primerFrame;
@@ -72,15 +79,27 @@ namespace CorazonPelican.Core.Memoria
         public void Cancelar()
         {
             this.eleccion = null;
+            this.notaEleccion = null;
             this.primerFrame = null;
         }
 
-        public void Elegir(string opcion, int dia)
+        /// <summary>Elige la sesión de hoy; <paramref name="nota"/> es la intención de la etapa (ADR-0009).</summary>
+        public void Elegir(string opcion, int dia, string? nota = null)
         {
-            if (this.diaEleccion == dia && this.eleccion == opcion) return;
+            var notaLimpia = string.IsNullOrWhiteSpace(nota) ? null : nota.Trim();
+            if (this.diaEleccion == dia && this.eleccion == opcion)
+            {
+                this.notaEleccion = notaLimpia ?? this.notaEleccion;
+                return;
+            }
+
             this.Cancelar();
             this.diaEleccion = dia;
-            if (opcion != "pausar") this.eleccion = opcion;
+            if (opcion != "pausar")
+            {
+                this.eleccion = opcion;
+                this.notaEleccion = notaLimpia;
+            }
         }
 
         public bool Observar(EstadoPersonaje estado, int dia, int hora, int? frame)
@@ -96,6 +115,7 @@ namespace CorazonPelican.Core.Memoria
             if (this.primerFrame == frame) return false;
 
             var motivo = this.eleccion;
+            var nota = this.notaEleccion;
             this.Cancelar();
             if (!Opciones(estado.Escultura, dia).Contains(motivo)) return false;
             var pieza = estado.Escultura ?? new PiezaTallada { Motivo = motivo, Etapa = -1 };
@@ -107,7 +127,17 @@ namespace CorazonPelican.Core.Memoria
                 _ => TextosMotor.F("Has dado el último corte a tu {0}.", motivo),
             };
             var episodio = estado.AgregarEpisodio(dia, hora, texto, 0.8);
-            if (etapa == 0) pieza.Id = $"talla-{episodio.Id}";
+            if (etapa == 0)
+            {
+                pieza.Id = $"talla-{episodio.Id}";
+                pieza.Inspiracion = GestorCuaderno.TomarInspiracion(estado);
+            }
+
+            if (nota is not null)
+            {
+                pieza.Intenciones ??= new List<string>();
+                pieza.Intenciones.Add($"{Etapas[etapa]}: {nota}");
+            }
             pieza.Etapa = etapa;
             pieza.UltimoDia = dia;
             estado.Escultura = pieza;

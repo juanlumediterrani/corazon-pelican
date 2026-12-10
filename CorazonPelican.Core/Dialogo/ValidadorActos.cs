@@ -726,6 +726,12 @@ namespace CorazonPelican.Core.Dialogo
                 return ResultadoTurnoDialogo.Rechazar(new[] { errorObra });
             }
 
+            var errorSemillas = GestorCuaderno.Validar(respuesta.Semillas, contexto.Estado, contexto.Observacion.Dia);
+            if (errorSemillas is not null)
+            {
+                return ResultadoTurnoDialogo.Rechazar(new[] { errorSemillas });
+            }
+
             if (respuesta.Relacion is not null)
             {
                 if (contexto.Pulso is null)
@@ -777,6 +783,11 @@ namespace CorazonPelican.Core.Dialogo
                     Escena = string.Empty,
                 };
                 GestorPortafolio.AplicarPropuesta(contexto.Estado, contexto.Perfil, pulsoObra, respuesta.Obra);
+            }
+
+            if (respuesta.Semillas is { Count: > 0 })
+            {
+                GestorCuaderno.Anotar(contexto.Estado, respuesta.Semillas, contexto.Observacion.Dia, contexto.Observacion.Hora);
             }
 
             if (respuesta.Relacion is not null && contexto.Pulso is not null)

@@ -160,18 +160,32 @@
     "humor": { "$ref": "comun.schema.json#/$defs/humorPropuesto" },
     "relacion": { "$ref": "comun.schema.json#/$defs/impresionRelacionPropuesta" },
     "obra": {
-      "description": "Decisión de una obra nueva para el taller (GSS §6.1) o entrega en texto (CP-410).",
+      "description": "Un paso del proceso de obra (ADR-0009): abrir un proyecto con plan, trabajar una parte, revisar tras el reposo, cerrar o abandonar. 'texto' es el texto completo acumulado de la obra (formatos literarios).",
       "type": "object",
       "properties": {
+        "accion": { "$ref": "comun.schema.json#/$defs/accionObra" },
         "obra_id": { "$ref": "comun.schema.json#/$defs/idObra" },
         "formato": { "$ref": "comun.schema.json#/$defs/formatoObra" },
         "decision": { "$ref": "comun.schema.json#/$defs/decisionObra" },
+        "plan": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "$ref": "comun.schema.json#/$defs/partePlanPropuesta" } },
+        "parte": { "$ref": "comun.schema.json#/$defs/idParteObra" },
         "texto": { "$ref": "comun.schema.json#/$defs/prosa" },
+        "instruccion_visual": { "$ref": "comun.schema.json#/$defs/prosa" },
+        "cambios": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "comun.schema.json#/$defs/prosa" } },
+        "nota_proxima_sesion": { "$ref": "comun.schema.json#/$defs/prosa" },
         "autocritica": { "$ref": "comun.schema.json#/$defs/prosa" },
-        "estado": { "enum": ["en_curso", "terminada", "descartada"] },
         "intentos": { "type": "integer", "minimum": 0, "maximum": 2 }
       },
-      "required": ["formato", "decision"], "additionalProperties": false
+      "required": ["accion", "formato", "decision"], "additionalProperties": false
+    },
+    "semillas": {
+      "description": "Cuaderno del artista (ADR-0009): hasta dos observaciones ancladas de hoy que algún día pueden volverse obra. No crean obra.",
+      "type": "array", "minItems": 1, "maxItems": 2,
+      "items": { "$ref": "comun.schema.json#/$defs/prosa" }
+    },
+    "talla_nota": {
+      "description": "Intención de la sesión de talla elegida en 'talla': qué buscas o corriges en esta etapa (ADR-0009).",
+      "$ref": "comun.schema.json#/$defs/prosa"
     },
     "agenda": {
       "description": "Solo en la respuesta a «despertar»: la agenda del día (GSS §4.1).",
