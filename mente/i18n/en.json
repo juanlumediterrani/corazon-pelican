@@ -125,5 +125,6 @@
   "Título: {valor}": "Title: {valor}",
   "Tema: {valor}": "Theme: {valor}",
   "Paleta: {valor}": "Palette: {valor}",
-  "Últimas instrucciones de estudio: {valor}": "Latest study instructions: {valor}"
+  "Últimas instrucciones de estudio: {valor}": "Latest study instructions: {valor}",
+  "## Obras expuestas en casa\nTus obras terminadas pueden estar a la vista en tu casa. Puedes exponer una de `exponibles` en uno de `huecos_libres` con `exposicion` (`accion: expone`, `obra_id`, `hueco`) o retirar una de `expuestas` con `accion: retira`. Hazlo solo si de verdad quieres tenerla a la vista o dejar sitio; no es una tarea diaria.": "## Works on display at home\nYour finished works can be on view in your home. You can display one of `exponibles` in one of `huecos_libres` with `exposicion` (`accion: expone`, `obra_id`, `hueco`) or take down one of `expuestas` with `accion: retira`. Only do it if you truly want it in view or need the space; it is not a daily chore."
 }

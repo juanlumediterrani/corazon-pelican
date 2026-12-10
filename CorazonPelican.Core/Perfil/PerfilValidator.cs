@@ -69,6 +69,7 @@ namespace CorazonPelican.Core.Perfil
                 || perfil.FramesTalla is null || perfil.FramesTalla.Distinct().Count() < 2 || perfil.FramesTalla.Any(f => f < 0)))
                 r.Errores.Add(new("mesa_talla", "La talla requiere un lugar del perfil y dos frames distintos como mínimo."));
             ValidarFormatos(perfil.FormatosObra, r);
+            ValidarHuecosExposicion(perfil, r);
             ValidarRutina(perfil.Rutina, r);
             ValidarCatalogoHitos(perfil.CatalogoHitos, perfil.Lexico, r);
             ValidarHumor(perfil.Humor, r);
@@ -323,6 +324,37 @@ namespace CorazonPelican.Core.Perfil
             foreach (var formato in formatos.Where(f => !FormatosObra.Contains(f)))
             {
                 r.Errores.Add(new("formatos_obra", $"«{formato}» no es un formato de obra conocido."));
+            }
+        }
+
+        /// <summary>Huecos de exposición (CP-418): ids únicos, casilla x,y y formatos que el personaje produce.</summary>
+        private static void ValidarHuecosExposicion(PerfilPersonaje p, ResultadoValidacionPerfil r)
+        {
+            if (p.HuecosExposicion is not { Count: > 0 } huecos)
+            {
+                return;
+            }
+
+            var vistos = new HashSet<string>(System.StringComparer.Ordinal);
+            for (var i = 0; i < huecos.Count; i++)
+            {
+                var h = huecos[i];
+                var campo = $"huecos_exposicion[{i}]";
+                if (h is null || !IdLexico.IsMatch(h.Id ?? "") || !vistos.Add(h.Id!))
+                {
+                    r.Errores.Add(new($"{campo}.id", "cada hueco de exposición necesita un id léxico único."));
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(h.Ubicacion) || h.Casilla is not { Count: 2 } || h.Casilla.Any(v => v < 0))
+                {
+                    r.Errores.Add(new(campo, $"«{h.Id}» necesita ubicación y una casilla [x, y] no negativa."));
+                }
+
+                if (h.Formatos is not { Count: > 0 } || h.Formatos.Any(f => !p.FormatosObra.Contains(f)))
+                {
+                    r.Errores.Add(new($"{campo}.formatos", $"«{h.Id}» solo puede admitir formatos que el personaje produce (formatos_obra)."));
+                }
             }
         }
 

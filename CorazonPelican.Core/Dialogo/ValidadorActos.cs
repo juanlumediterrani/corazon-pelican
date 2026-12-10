@@ -906,6 +906,7 @@ namespace CorazonPelican.Core.Dialogo
                     var obra = ValidadorActos.BuscarObra(estado, acto.ObraId!)!;
                     obra.Estado = EstadosObra.Regalada;
                     obra.Destinatario = acto.Para;
+                    obra.Hueco = null; // CP-418: deja libre el hueco de exposición si estaba expuesta.
                     obrasRegaladas.Add(obra);
                     break;
                 }
@@ -915,6 +916,7 @@ namespace CorazonPelican.Core.Dialogo
                     var obra = ValidadorActos.BuscarObra(estado, acto.ObraId!)!;
                     obra.Estado = EstadosObra.Vendida;
                     obra.Destinatario = acto.Para;
+                    obra.Hueco = null; // CP-418: deja libre el hueco de exposición si estaba expuesta.
                     obra.Precio ??= GestorPortafolio.PrecioFijoPorFormato(obra.Formato);
                     obrasVendidas?.Add(obra);
                     break;

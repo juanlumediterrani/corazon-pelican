@@ -194,8 +194,17 @@ namespace CorazonPelican.Core.Atencion
         /// <summary>Se emite al enseñar, regalar o vender una obra literaria del portafolio (acto, obra, destinatarioRef).</summary>
         public event Action<string, ObraPortafolio, string?>? ObraTextoEntregada;
 
+        /// <summary>
+        /// Se emite al enseñar, regalar o vender cualquier obra del portafolio, literaria o visual (acto, obra, destinatarioRef).
+        /// El host la traduce con <see cref="PlanificadorEntregaObra.Planificar"/> en lectura, sprite, carta o mueble (CP-417).
+        /// </summary>
+        public event Action<string, ObraPortafolio, string?>? ObraEntregada;
+
         /// <summary>Se emite cuando la escultura sobre la mesa cambia o se archiva despejando la mesa (CP-414).</summary>
         public event Action<PiezaTallada?>? EsculturaActualizada;
+
+        /// <summary>Se emite cuando cambia lo expuesto en casa: exponer, retirar o regalar/vender una obra expuesta (CP-418).</summary>
+        public event Action? ExposicionActualizada;
 
         public RastreadorTasaMenciones RastreadorMenciones => this.rastreadorMenciones;
 
@@ -1203,6 +1212,17 @@ namespace CorazonPelican.Core.Atencion
                 || !SesionTalla.Opciones(this.Estado.Escultura, pulso.TiempoJuego.Dia).Contains(opcion)))
                 motivos.Add(new MotivoRechazo("talla_no_disponible", "talla", "la mesa ya no ofrece esa sesión de talla"));
 
+            if (respuesta.Exposicion is { } decisionExposicion)
+            {
+                var errorExposicion = !pulso.Hechos.ContainsKey("exposicion")
+                    ? new MotivoRechazo("exposicion_no_disponible", "exposicion", "en este momento no estás decidiendo qué exponer en casa")
+                    : GestorExposicion.Validar(this.Estado, this.Perfil, decisionExposicion);
+                if (errorExposicion is not null)
+                {
+                    motivos.Add(errorExposicion);
+                }
+            }
+
             var errorMemoria = AplicadorTurnoDialogo.PrevalidarMemoria(respuesta.Memoria);
             if (errorMemoria is not null)
             {
@@ -1380,14 +1400,25 @@ namespace CorazonPelican.Core.Atencion
                 var obrasVendidas = new List<ObraPortafolio>();
                 foreach (var acto in respuesta.Actos)
                 {
+                    var estabaExpuesta = !string.IsNullOrWhiteSpace(acto.ObraId)
+                        && GestorExposicion.EstaExpuesta(ValidadorActos.BuscarObra(this.Estado, acto.ObraId));
                     AplicadorTurnoDialogo.AplicarActo(acto, this.Estado, compromisosCreados, obrasRegaladas, obrasVendidas);
+                    if (estabaExpuesta && !GestorExposicion.EstaExpuesta(ValidadorActos.BuscarObra(this.Estado, acto.ObraId!)))
+                    {
+                        this.ExposicionActualizada?.Invoke();
+                    }
+
                     this.telemetria?.RegistrarActo(this.Perfil.Id, acto, obsVigente.Dia, obsVigente.Hora, aceptado: true);
                     if (acto.Tipo is TiposActo.Ensena or TiposActo.Regala or TiposActo.Vende
                         && !string.IsNullOrWhiteSpace(acto.ObraId)
-                        && ValidadorActos.BuscarObra(this.Estado, acto.ObraId) is { } obraAfectada
-                        && GestorPortafolio.EsFormatoTexto(obraAfectada.Formato))
+                        && ValidadorActos.BuscarObra(this.Estado, acto.ObraId) is { } obraAfectada)
                     {
-                        this.ObraTextoEntregada?.Invoke(acto.Tipo, obraAfectada, acto.Para ?? pulso.Interlocutor?.Ref);
+                        var destinatarioObra = acto.Para ?? pulso.Interlocutor?.Ref;
+                        this.ObraEntregada?.Invoke(acto.Tipo, obraAfectada, destinatarioObra);
+                        if (GestorPortafolio.EsFormatoTexto(obraAfectada.Formato))
+                        {
+                            this.ObraTextoEntregada?.Invoke(acto.Tipo, obraAfectada, destinatarioObra);
+                        }
                     }
                 }
             }
@@ -1435,6 +1466,19 @@ namespace CorazonPelican.Core.Atencion
             {
                 var obraCreada = GestorPortafolio.AplicarPropuesta(this.Estado, this.Perfil, pulso, respuesta.Obra);
                 obraCreadaId = obraCreada.ObraId;
+            }
+
+            if (respuesta.Exposicion is { } exposicion
+                && GestorExposicion.Validar(this.Estado, this.Perfil, exposicion) is null)
+            {
+                // Se revalida tras los actos: un regalo en la misma respuesta puede haber cambiado la obra.
+                var obraExpuesta = GestorExposicion.Aplicar(this.Estado, exposicion);
+                this.Estado.AgregarEpisodio(
+                    diaMenciones,
+                    obsVigente.Hora,
+                    GestorExposicion.ProsaDiario(exposicion, obraExpuesta, GestorExposicion.BuscarHueco(this.Perfil, exposicion.Hueco)),
+                    0.5);
+                this.ExposicionActualizada?.Invoke();
             }
 
             if (respuesta.Talla != null)
@@ -1722,7 +1766,62 @@ namespace CorazonPelican.Core.Atencion
                 inventario,
                 encargosDisponibles,
                 lugaresCita,
-                maxOpciones));
+                maxOpciones,
+                HayObraQueEnsenar: this.HayObraQueEnsenar()));
+
+        /// <summary>
+        /// El jugador pregunta por una obra expuesta, la pide o quiere comprarla (CP-418): emite un pulso de interlocución
+        /// con esa petición; la transferencia, si la hay, la decide el personaje con <c>regala</c>/<c>vende</c>.
+        /// </summary>
+        public Pulso? PedirSobreObraExpuesta(
+            Observacion observacion,
+            string interlocutorRef,
+            string obraId,
+            string opcionId,
+            long ahoraMs)
+        {
+            var obra = string.IsNullOrWhiteSpace(obraId) ? null : ValidadorActos.BuscarObra(this.Estado, obraId);
+            if (!GestorExposicion.EstaExpuesta(obra))
+            {
+                return null;
+            }
+
+            var peticion = OpcionesObraExpuesta.PeticionJugador(opcionId, obra!);
+            return peticion is null
+                ? null
+                : this.EnviarTextoLibreJugador(observacion, interlocutorRef, peticion, ahoraMs);
+        }
+
+        /// <summary>Indica si el portafolio tiene alguna obra que el personaje podría enseñar ahora (CP-417).</summary>
+        public bool HayObraQueEnsenar()
+            => this.Estado.Portafolio.Any(o => o is not null
+                && !string.IsNullOrWhiteSpace(o.ObraId)
+                && EstadosObra.EsEnsenable(o.Estado));
+
+        /// <summary>
+        /// El jugador pide «¿Me enseñas en qué trabajas?»: emite un pulso de interlocución con esa petición tal cual,
+        /// para que la mente decida si responde con el acto <c>ensena</c> (CP-417). Devuelve <c>null</c> si nada que enseñar.
+        /// </summary>
+        public Pulso? PedirVerObra(
+            Observacion observacion,
+            string interlocutorRef,
+            long ahoraMs,
+            HorarioDia? horario = null,
+            AgendaDia? agendaDia = null)
+        {
+            if (!this.HayObraQueEnsenar())
+            {
+                return null;
+            }
+
+            return this.EnviarTextoLibreJugador(
+                observacion,
+                interlocutorRef,
+                GeneradorOpcionesJugador.EtiquetaPedirVerObra(),
+                ahoraMs,
+                horario,
+                agendaDia);
+        }
 
         /// <summary>
         /// Envía el texto libre o la etiqueta de opción elegida por el jugador hacia la mente tal cual,
@@ -1965,6 +2064,11 @@ namespace CorazonPelican.Core.Atencion
                 {
                     pulso.Hechos["obra_en_taller"] = JsonSerializer.SerializeToElement(enTaller);
                 }
+            }
+
+            if (GestorExposicion.Proyectar(this.Estado, this.Perfil) is { } exposicionPulso)
+            {
+                pulso.Hechos["exposicion"] = JsonSerializer.SerializeToElement(exposicionPulso);
             }
 
             if (this.Perfil.FormatosObra.Count > 0 || this.Perfil.MesaTalla != null)

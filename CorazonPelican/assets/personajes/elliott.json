@@ -50,6 +50,9 @@
   "rubrica_caracter": "docs/rubrica-caracter.md",
   "acciones": ["ir_a", "sentarse", "mirar", "levantar_la_vista", "gesto", "murmurar", "esperar", "volver_a_rutina"],
   "formatos_obra": ["apunte", "poema", "manuscrito"],
+  "huecos_exposicion": [
+    {"id": "escritorio", "ubicacion": "ElliottHouse", "casilla": [7, 5], "formatos": ["poema", "manuscrito"], "prosa": "el escritorio junto a la máquina de escribir"}
+  ],
   "rutina": {
     "por_defecto": { "contexto": [], "omitir_si_ya_penso": true, "cambios": [] },
     "anotaciones": [

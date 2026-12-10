@@ -294,6 +294,10 @@ def ensamblar_prompt(
             secciones.append(t("Si tu única decisión era trabajar la pieza o dejarla reposar, reintenta "
                                "con solo pensamiento y talla. Omite las acciones y actos que el motor rechazó."))
 
+    exposicion = hechos.get("exposicion")
+    if isinstance(exposicion, dict) and (exposicion.get("exponibles") or exposicion.get("expuestas")):
+        secciones.append(t("## Obras expuestas en casa\nTus obras terminadas pueden estar a la vista en tu casa. Puedes exponer una de `exponibles` en uno de `huecos_libres` con `exposicion` (`accion: expone`, `obra_id`, `hueco`) o retirar una de `expuestas` con `accion: retira`. Hazlo solo si de verdad quieres tenerla a la vista o dejar sitio; no es una tarea diaria."))
+
     formatos_obra = hechos.get("formatos_obra") or []
     if formatos_obra or hechos.get("cuaderno") or hechos.get("pieza_en_mesa"):
         secciones.extend(_secciones_proceso_obra(hechos))

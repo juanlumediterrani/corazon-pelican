@@ -26,6 +26,7 @@ namespace CorazonPelican.Core.Perfil
         [DataMember(Name = "mesa_talla", EmitDefaultValue = false)] public string? MesaTalla { get; set; }
         [DataMember(Name = "frames_talla", EmitDefaultValue = false)] public List<int>? FramesTalla { get; set; }
         [DataMember(Name = "formatos_obra")] public List<string> FormatosObra { get; set; } = new();
+        [DataMember(Name = "huecos_exposicion", EmitDefaultValue = false)] public List<HuecoExposicion>? HuecosExposicion { get; set; }
         [DataMember(Name = "rutina")] public Rutina Rutina { get; set; } = new();
         [DataMember(Name = "humor", EmitDefaultValue = false)] public ConfigHumor? Humor { get; set; }
         [DataMember(Name = "atencion", EmitDefaultValue = false)] public ConfigAtencion? Atencion { get; set; }
@@ -196,6 +197,17 @@ namespace CorazonPelican.Core.Perfil
     }
 
     /// <summary>Comportamiento desde cierto número de corazones (GSS §6.4).</summary>
+    /// <summary>Sitio de la casa donde el personaje puede exponer una obra terminada como objeto del juego (CP-418).</summary>
+    [DataContract]
+    public sealed class HuecoExposicion
+    {
+        [DataMember(Name = "id")] public string Id { get; set; } = "";
+        [DataMember(Name = "ubicacion")] public string Ubicacion { get; set; } = "";
+        [DataMember(Name = "casilla")] public List<int> Casilla { get; set; } = new();
+        [DataMember(Name = "formatos")] public List<string> Formatos { get; set; } = new();
+        [DataMember(Name = "prosa")] public string Prosa { get; set; } = "";
+    }
+
     [DataContract]
     public sealed class TramoApertura
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CorazonPelican.Adaptador;
 using CorazonPelican.Core.Atencion;
 using CorazonPelican.Core.Dialogo;
 using CorazonPelican.Core.Memoria;
@@ -144,28 +145,41 @@ namespace CorazonPelican.Modules
 
             this.context.Helper.GameContent.InvalidateCache("Data/Mail");
 
-            if (actoTipo is not (TiposActo.Regala or TiposActo.Vende))
+            var destinatario = PresentadorObra.BuscarGranjero(destinatarioRef);
+            if (destinatario is null)
             {
                 this.context.Monitor.Log(
-                    $"[ObrasTexto:{personajeId}] Obra «{obra.ObraId}» ({obra.Formato}) enseñada a {destinatarioRef ?? "interlocutor"}.",
+                    $"[ObrasTexto:{personajeId}] Obra «{obra.ObraId}» ({actoTipo}) sin granjero destinatario ({destinatarioRef ?? "ninguno"}); no se muestra ni se envía.",
                     LogLevel.Trace);
                 return;
             }
 
-            var destinatario = BuscarGranjero(destinatarioRef);
-            if (destinatario is null)
+            var plan = PlanificadorEntregaObra.Planificar(actoTipo, obra);
+            switch (plan.Tipo)
             {
-                return;
+                case TipoEntregaObra.LecturaEnPantalla:
+                    // CP-417: la lectura se abre solo en la pantalla del destinatario; un borrador lleva «(borrador)».
+                    PresentadorObra.MostrarA(this.context, destinatario, new ObraMostrarRemota
+                    {
+                        Tipo = PresentadorObra.TipoLectura,
+                        NpcName = nombreAutor,
+                        ObraId = obra.ObraId,
+                        Titulo = plan.Titulo,
+                        Lectura = GestorPortafolio.FormatearLecturaObraTexto(obra, nombreAutor),
+                    });
+                    this.context.Monitor.Log(
+                        $"[ObrasTexto:{personajeId}] Obra «{obra.ObraId}» ({obra.Formato}{(plan.EsBorrador ? ", borrador" : string.Empty)}) enseñada a {destinatario.Name}.",
+                        LogLevel.Info);
+                    return;
+
+                case TipoEntregaObra.CartaTexto:
+                    break;
+
+                default:
+                    return;
             }
 
-            if (actoTipo == TiposActo.Vende)
-            {
-                var precio = obra.Precio ?? GestorPortafolio.PrecioFijoPorFormato(obra.Formato);
-                if (precio > 0)
-                {
-                    AjustarOroJugador(destinatario, precio);
-                }
-            }
+            PresentadorObra.CobrarAlJugador(destinatario, plan.PrecioCobrar);
 
             var cartaId = IdCartaObra(obra.ObraId);
             if (!destinatario.hasOrWillReceiveMail(cartaId))
@@ -217,31 +231,6 @@ namespace CorazonPelican.Modules
                         $"  - {obra.ObraId} [{obra.Formato}] estado={obra.Estado} intentos={obra.Intentos} precio={precio}g | {titulo}{extracto}",
                         LogLevel.Info);
                 }
-            }
-        }
-
-        private static Farmer? BuscarGranjero(string? destinatarioRef)
-        {
-            if (string.IsNullOrWhiteSpace(destinatarioRef))
-            {
-                return null;
-            }
-
-            return Game1.getAllFarmers()?.FirstOrDefault(f =>
-                string.Equals(IdentidadesObservacion.Granjero(f.UniqueMultiplayerID), destinatarioRef, StringComparison.Ordinal));
-        }
-
-        private static void AjustarOroJugador(Farmer comprador, int precio)
-        {
-            var actual = comprador.Money;
-            var nuevoSaldo = Math.Max(0, actual - precio);
-            if (Game1.player?.team != null && comprador != Game1.player)
-            {
-                Game1.player.team.SetIndividualMoney(comprador, nuevoSaldo);
-            }
-            else
-            {
-                comprador.Money = nuevoSaldo;
             }
         }
     }

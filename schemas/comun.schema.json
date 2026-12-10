@@ -32,6 +32,10 @@
       "type": "string", "pattern": "^[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)?$"
     },
     "idObra": { "type": "string", "pattern": "^[a-z0-9_]+-[0-9]{4}$" },
+    "accionExposicion": {
+      "description": "Exponer una obra terminada en un hueco libre de la casa o retirar una expuesta (CP-418).",
+      "enum": ["expone", "retira"]
+    },
     "prosa": { "type": "string", "minLength": 1 },
     "accion": {
       "description": "Vocabulario de acciones v1 (GSS §5.2).",
