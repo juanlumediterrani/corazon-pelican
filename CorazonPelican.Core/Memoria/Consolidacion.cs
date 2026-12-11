@@ -435,9 +435,37 @@ namespace CorazonPelican.Core.Memoria
                 Humor = humorVigente,
                 Talla = ConstruirTallaMemoria(estado, diaActual ?? ahora?.Dia, tallaPendienteHoy, tieneMesaTalla),
                 ResumenPortafolio = ConstruirResumenPortafolio(estado.Portafolio),
+                Cuaderno = estado.Cuaderno is { Count: > 0 } cuaderno
+                    ? cuaderno.Skip(Math.Max(0, cuaderno.Count - MaxCuadernoMemoria))
+                        .Select(c => new SemillaCuaderno { Dia = c.Dia, Texto = c.Texto })
+                        .ToList()
+                    : null,
+                Exposicion = ProyectarExposicion(estado.Portafolio),
+                Sprites = ProyectarSprites(estado.Portafolio),
             };
 
             return instantanea;
+        }
+
+        /// <summary>Semillas del cuaderno que viajan en la instantánea de memoria (las más recientes).</summary>
+        public const int MaxCuadernoMemoria = 10;
+
+        private static List<ObraExpuestaMemoria>? ProyectarExposicion(List<ObraPortafolio> portafolio)
+        {
+            var expuestas = portafolio
+                .Where(o => !string.IsNullOrWhiteSpace(o.Hueco))
+                .Select(o => new ObraExpuestaMemoria { ObraId = o.ObraId, Hueco = o.Hueco! })
+                .ToList();
+            return expuestas.Count > 0 ? expuestas : null;
+        }
+
+        private static List<SpriteObraMemoria>? ProyectarSprites(List<ObraPortafolio> portafolio)
+        {
+            var sprites = portafolio
+                .Where(o => !string.IsNullOrWhiteSpace(o.PngBase64))
+                .Select(o => new SpriteObraMemoria { ObraId = o.ObraId, HashSprite = o.HashSprite, PngBase64 = o.PngBase64! })
+                .ToList();
+            return sprites.Count > 0 ? sprites : null;
         }
 
         internal static string EtiquetaRelacion(int corazones) => corazones switch

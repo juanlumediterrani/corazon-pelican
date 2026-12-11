@@ -47,6 +47,28 @@ namespace CorazonPelican.Core.Api
         [JsonPropertyName("humor")] public HumorVigente? Humor { get; set; }
         [JsonPropertyName("talla")] public TallaMemoria? Talla { get; set; }
         [JsonPropertyName("resumen_portafolio")] public ResumenPortafolioApi? ResumenPortafolio { get; set; }
+
+        /// <summary>Últimas semillas del cuaderno del artista, la más reciente al final (ADR-0009, 0.3.1).</summary>
+        [JsonPropertyName("cuaderno")] public List<SemillaCuaderno>? Cuaderno { get; set; }
+
+        /// <summary>Obras colgadas en casa con su hueco de exposición (ADR-0010, 0.3.1).</summary>
+        [JsonPropertyName("exposicion")] public List<ObraExpuestaMemoria>? Exposicion { get; set; }
+
+        /// <summary>Sprites de las obras visuales, separados de <c>portafolio</c> para no tocar el contrato <c>Obra</c> (0.3.1).</summary>
+        [JsonPropertyName("sprites")] public List<SpriteObraMemoria>? Sprites { get; set; }
+    }
+
+    public sealed class ObraExpuestaMemoria
+    {
+        [JsonPropertyName("obra_id")] public string ObraId { get; set; } = string.Empty;
+        [JsonPropertyName("hueco")] public string Hueco { get; set; } = string.Empty;
+    }
+
+    public sealed class SpriteObraMemoria
+    {
+        [JsonPropertyName("obra_id")] public string ObraId { get; set; } = string.Empty;
+        [JsonPropertyName("hash_sprite")] public string? HashSprite { get; set; }
+        [JsonPropertyName("png_base64")] public string PngBase64 { get; set; } = string.Empty;
     }
 
     public sealed class TallaMemoria
