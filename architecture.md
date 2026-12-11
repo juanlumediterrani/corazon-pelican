@@ -406,7 +406,7 @@ Base: `http://127.0.0.1:25560/api/v1/`. Cabecera `Authorization: Bearer <token>`
 | `GET salud` | Versión, personajes activos, si el mundo está cargado, `epoca` vigente |
 | `GET pulsos?epoca=E&since=N&espera_ms=25000` | **Long-poll** de pulsos con `id > N` de la época `E`, orden creciente, solo añadir. Si `E` no es la vigente, responde `409` con la época actual |
 | `POST respuestas` | Envía una respuesta (§3.4). Devuelve `aceptada` / `rechazada{motivos}` (cada motivo con `codigo`, `campo` y `prosa`, §4.1) |
-| `GET memoria/{personaje}` | Instantánea de memoria para la caché de trabajo de la mente |
+| `GET memoria/{personaje}` | Instantánea de memoria para la caché de trabajo de la mente y los paneles externos (con `cuaderno`, `exposicion` y `sprites` desde 0.3.1) |
 | `GET eventos?since=N` | Registro de solo añadir del motor: intenciones activadas, rechazadas, cumplidas; actos aplicados; obras creadas |
 | `POST obras/{obra_id}/sprite` | PNG en base64 + metadatos de render. Solo válido para obras `en_curso` |
 | `GET escena/{personaje}` | Depuración: escena que se emitiría ahora (sin consumir presupuesto) |
