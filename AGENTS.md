@@ -19,7 +19,7 @@
    2. **ADRs `Aceptados` y contratos vigentes:** [`docs/adr/README.md`](docs/adr/README.md), [`docs/contrato-pelican4ever.md`](docs/contrato-pelican4ever.md), [`docs/decisiones.md`](docs/decisiones.md).
    3. **Diseño e información del juego:** [`design.md`](design.md) (GSS), [`architecture.md`](architecture.md) (ADS), [`docs/notas-juego.md`](docs/notas-juego.md), [`docs/rubrica-caracter.md`](docs/rubrica-caracter.md).
    4. **Backlog local** ([`backlog/README.md`](backlog/README.md)).
-4. **ADRs `Propuestos` o reservados:** actualmente están `Aceptados` `0001..0010`; cualquier decisión nueva toma **`0011+`** verificando reservas en [`docs/adr/README.md`](docs/adr/README.md).
+4. **ADRs `Propuestos` o reservados:** actualmente están `Aceptados` `0001..0011`; cualquier decisión nueva toma **`0012+`** verificando reservas en [`docs/adr/README.md`](docs/adr/README.md).
 5. **Ecosistema Nivel 2 (`MCP Pelican`):** para consultar contratos compartidos de `Pelican4Ever` (por ejemplo `host-api.md`) o `Stardew Voyager`, usa **`MCP Pelican`** (`../MCP Pelican`, `repo_id="corazon-pelican"`) sobre [`docs/contrato-pelican4ever.md`](docs/contrato-pelican4ever.md).
 
 ---
@@ -55,6 +55,7 @@
 | `CorazonPelican.Core/Dialogo/**`, `CorazonPelican/Modules/{DialogoModule,CorreoProrrogaModule,ObrasTextoModule,ObrasModule}.cs`, `schemas/respuesta.schema.json` | [`ADR-0003`](docs/adr/0003-actos-antes-de-la-frase.md), [`ADR-0008`](docs/adr/0008-regalos-humor-e-impresion-relacional.md), [`docs/rubrica-caracter.md`](docs/rubrica-caracter.md) | Validación de actos previa, reflejos < 300 ms, regalos, prórroga y obras |
 | `CorazonPelican.Core/Memoria/**`, `CorazonPelican/Modules/PersistenciaModule.cs` | [`ADR-0004`](docs/adr/0004-memoria-con-la-partida.md), [`ADR-0008`](docs/adr/0008-regalos-humor-e-impresion-relacional.md), [`ADR-0009`](docs/adr/0009-obra-como-proceso.md) | Persistencia del diario, humor, relaciones y compromisos ligada a la partida |
 | `CorazonPelican.Core/Memoria/TallaMesa.cs`, `CorazonPelican/Modules/TallaModule.cs`, `taller/esculturas.py`, `CorazonPelican/assets/esculturas/**` | [`ADR-0007`](docs/adr/0007-escultura-por-etapas.md), [`ADR-0004`](docs/adr/0004-memoria-con-la-partida.md) | Escultura de mesa por etapas, confirmación corporal y celda replicada |
+| `EstadosObra.Archivada`, `GestorPortafolio.Archivar`, `ArchivarObras` en `CorazonConfig` | [`ADR-0011`](docs/adr/0011-obras-archivadas.md), [`ADR-0009`](docs/adr/0009-obra-como-proceso.md) | Obras archivadas fuera del portafolio activo, por configuración del dueño |
 | `CorazonPelican.Core/Memoria/GestorExposicion.cs`, `CorazonPelican/Modules/ExposicionModule.cs`, `huecos_exposicion` en `CorazonPelican/assets/personajes/*.json` | [`ADR-0010`](docs/adr/0010-obras-expuestas-en-casa.md), [`ADR-0009`](docs/adr/0009-obra-como-proceso.md) | Obras expuestas en casa como muebles, menú de la obra y reconciliación en el host |
 | `schemas/*.schema.json`, `CorazonPelican.Core/Contrato/**`, `mente/contrato.py` | [`ADR-0005`](docs/adr/0005-contrato-y-epoca.md) | Fuente única JSON Schema, épocas por carga y coherencia motor ↔ mente |
 | `CorazonPelican.Core/Atencion/**`, `CorazonPelican/Modules/HabitanteModule.cs` | [`ADR-0006`](docs/adr/0006-cadencia-por-disparadores.md), [`docs/decisiones.md`](docs/decisiones.md) | Disparadores, saliencia, presupuesto de pulsos y cadena rutina |

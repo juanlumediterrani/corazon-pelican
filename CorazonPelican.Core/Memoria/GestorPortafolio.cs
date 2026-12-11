@@ -75,6 +75,43 @@ namespace CorazonPelican.Core.Memoria
             return string.Create(CultureInfo.InvariantCulture, $"{prefijo}{max + 1:D4}");
         }
 
+        /// <summary>
+        /// Archiva obras terminadas por identificador (ADR-0011). Es idempotente: una obra ya archivada se cuenta
+        /// aparte y no se toca; las que no están terminadas (en curso, expuestas, regaladas…) no se archivan.
+        /// </summary>
+        public static ResultadoArchivo Archivar(EstadoPersonaje estado, IEnumerable<string>? obraIds)
+        {
+            if (estado is null)
+            {
+                throw new ArgumentNullException(nameof(estado));
+            }
+
+            var resultado = new ResultadoArchivo();
+            foreach (var id in (obraIds ?? Array.Empty<string>()).Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).Distinct(StringComparer.Ordinal))
+            {
+                var obra = estado.Portafolio.FirstOrDefault(o => o is not null && string.Equals(o.ObraId, id, StringComparison.Ordinal));
+                if (obra is null)
+                {
+                    resultado.NoEncontradas.Add(id);
+                }
+                else if (string.Equals(obra.Estado, EstadosObra.Archivada, StringComparison.Ordinal))
+                {
+                    resultado.YaArchivadas.Add(id);
+                }
+                else if (string.Equals(obra.Estado, EstadosObra.Terminada, StringComparison.Ordinal))
+                {
+                    obra.Estado = EstadosObra.Archivada;
+                    resultado.Archivadas.Add(id);
+                }
+                else
+                {
+                    resultado.NoArchivables.Add($"{id} ({obra.Estado})");
+                }
+            }
+
+            return resultado;
+        }
+
         /// <summary>Formatos menores que ya no son obra: van al cuaderno como semillas (ADR-0009).</summary>
         public static bool EsFormatoMenor(string? formato) => string.Equals(formato, "apunte", StringComparison.Ordinal);
 
@@ -767,6 +804,12 @@ namespace CorazonPelican.Core.Memoria
                     continue;
                 }
 
+                // Las archivadas salen del portafolio activo: la mente no las ve (ADR-0011).
+                if (string.Equals(obra.Estado, EstadosObra.Archivada, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 var estadoPulso = obra.Estado switch
                 {
                     EstadosObra.Colgada => EstadosObra.Terminada,
@@ -1009,5 +1052,14 @@ namespace CorazonPelican.Core.Memoria
                 Motivo = motivo,
             };
         }
+    }
+
+    /// <summary>Resultado de <see cref="GestorPortafolio.Archivar"/>.</summary>
+    public sealed class ResultadoArchivo
+    {
+        public List<string> Archivadas { get; } = new();
+        public List<string> YaArchivadas { get; } = new();
+        public List<string> NoEncontradas { get; } = new();
+        public List<string> NoArchivables { get; } = new();
     }
 }

@@ -1,7 +1,7 @@
 {
   "Name": "Corazón Pelican",
   "Author": "Dr4co",
-  "Version": "0.3.1",
+  "Version": "0.3.2",
   "Description": "Motor de habitantes: da a un personaje del valle una mente que habita el juego.",
   "UniqueID": "Dr4co.CorazonPelican",
   "EntryDll": "CorazonPelican.dll",

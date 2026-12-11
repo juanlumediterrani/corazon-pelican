@@ -48,6 +48,12 @@ namespace CorazonPelican.Core.Dialogo
         public const string Descartada = "descartada";
         public const string Vendida = "vendida";
 
+        /// <summary>
+        /// Obra terminada que sale del portafolio activo (ADR-0011): la mente ya no la ve en sus pulsos y no se
+        /// regala, vende, enseña ni expone, pero sigue en la partida y en <c>/memoria</c>.
+        /// </summary>
+        public const string Archivada = "archivada";
+
         public static readonly IReadOnlyCollection<string> Regalables = new HashSet<string>(StringComparer.Ordinal)
         {
             Terminada,

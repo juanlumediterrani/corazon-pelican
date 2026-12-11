@@ -424,7 +424,7 @@ namespace CorazonPelican.Core.Dialogo
                 else
                 {
                     var existente = BuscarObra(contexto.Estado, acto.Obra);
-                    if (existente is not null && existente.Estado is EstadosObra.Regalada or EstadosObra.Descartada or EstadosObra.Vendida)
+                    if (existente is not null && existente.Estado is EstadosObra.Regalada or EstadosObra.Descartada or EstadosObra.Vendida or EstadosObra.Archivada)
                     {
                         motivos.Add(new MotivoRechazo(
                             "obra_no_disponible",
