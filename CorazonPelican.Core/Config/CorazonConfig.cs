@@ -100,6 +100,12 @@ namespace CorazonPelican.Core.Config
 
         public string ModoValidacionMenciones { get; set; } = ValidacionMencionesRechazar;
 
+        /// <summary>
+        /// Obras terminadas que se archivan al cargar la partida, por personaje (ADR-0011). Idempotente: se puede
+        /// dejar puesto; quitar un identificador no lo desarchiva.
+        /// </summary>
+        public Dictionary<string, List<string>> ArchivarObras { get; set; } = new(StringComparer.Ordinal);
+
         /// <summary>Valida la configuración y devuelve los errores legibles en español (lista vacía si es válida).</summary>
         public IReadOnlyList<string> Validate()
         {

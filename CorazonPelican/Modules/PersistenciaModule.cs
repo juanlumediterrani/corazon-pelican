@@ -119,6 +119,35 @@ namespace CorazonPelican.Modules
             this.context.Monitor.Log(
                 $"Estado persistido cargado (partida: {resultado.PartidaId}, personajes: {resultado.Estado.Personajes.Count}, esquema v{resultado.Estado.VersionEsquema}).",
                 LogLevel.Info);
+
+            this.AplicarArchivoConfigurado(resultado.Estado);
+        }
+
+        /// <summary>Archiva las obras listadas en <c>ArchivarObras</c> del config (ADR-0011).</summary>
+        private void AplicarArchivoConfigurado(EstadoPartida estado)
+        {
+            var archivar = this.context?.Config.ArchivarObras;
+            if (this.context is null || archivar is null || archivar.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var (personaje, ids) in archivar)
+            {
+                if (!estado.Personajes.TryGetValue(personaje, out var estadoPersonaje))
+                {
+                    this.context.Monitor.Log($"ArchivarObras: «{personaje}» no tiene estado en esta partida; se ignora.", LogLevel.Warn);
+                    continue;
+                }
+
+                var r = GestorPortafolio.Archivar(estadoPersonaje, ids);
+                this.context.Monitor.Log(
+                    $"ArchivarObras ({personaje}): {r.Archivadas.Count} archivadas, {r.YaArchivadas.Count} ya lo estaban"
+                    + (r.NoEncontradas.Count > 0 ? $", no encontradas: {string.Join(", ", r.NoEncontradas)}" : string.Empty)
+                    + (r.NoArchivables.Count > 0 ? $", no archivables: {string.Join(", ", r.NoArchivables)}" : string.Empty)
+                    + ".",
+                    r.NoEncontradas.Count + r.NoArchivables.Count > 0 ? LogLevel.Warn : LogLevel.Info);
+            }
         }
 
         private void OnSaving(object? sender, SavingEventArgs e)

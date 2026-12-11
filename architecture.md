@@ -657,6 +657,7 @@ respuesta de la interfaz del juego.
 | `AnticipacionHabilitada` | `true` | Pensamiento anticipado |
 | `TamanoMaxMemoriaKB` | `512` | Tope por personaje |
 | `ValleyTalkDesactivadoPara` | `[]` | Confirmación explícita del usuario |
+| `ArchivarObras` | `{}` | Obras terminadas que se archivan al cargar la partida, por personaje (ADR-0011) |
 | `PelicanApiUrl` / `PelicanApiToken` | vacío | Sucesos de Pelican |
 | `Telemetria` | `true` | Registros jsonl |
 | `Idioma` | `es` | Idioma del mundo interior: `es` (fuente normativa) o `en`. Ver §12.1.1 |
