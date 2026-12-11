@@ -20,7 +20,7 @@ Antes de la obra por fases (ADR-0009), Elliott acumuló 44 obras terminadas: 39 
 
 - El contrato cambia de forma retrocompatible: `obra.schema.json` admite `archivada`. El pulso no cambia, porque nunca lleva obras archivadas, y la mente no necesita cambios.
 - Los paneles externos muestran el archivo aparte del portafolio activo. Valley Pulse lo agrupa por series.
-- La criba de qué se archiva es editorial y queda fuera del motor. La primera, la de Elliott del 2026-12-11, conserva 9 obras y archiva 35.
+- La criba de qué se archiva es editorial y queda fuera del motor. La primera, la de Elliott del 2026-12-11, conserva 10 obras y archiva 34.
 
 ## Alternativas descartadas
 
