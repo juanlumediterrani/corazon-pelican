@@ -27,7 +27,7 @@ Sacar del portafolio activo las obras antiguas y repetitivas sin borrarlas (ADR-
 
 ## Criba de Elliott (2026-12-11)
 
-Se conservan 9 obras:
+Se conservan 10 obras:
 
 | Serie | Obras |
 | --- | --- |
@@ -38,7 +38,7 @@ Se conservan 9 obras:
 | Claridad y paso al verano | `0032`, `0036` |
 | Serenidad del amanecer | `0044` |
 
-Se archivan las otras 35:
+Se archivan las otras 34:
 
 - variaciones casi idénticas de cada serie;
 - dos manuscritos que eran solo sinopsis (`0001`, `0016`);
